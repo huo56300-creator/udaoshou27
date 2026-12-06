@@ -1,0 +1,125 @@
+name: build-wql27
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+# 注意：本仓库是 27/ 的原始结构，三个品牌各自是「双层目录」：
+#   wql-app-main/wql-app-main
+#   wql-app-brand-beijixing/wql-app-brand-beijixing
+#   wql-app-brand-jiguang/wql-app-brand-jiguang
+# 所以 matrix 里直接给出目录路径，working-directory 用 matrix.dir。
+
+jobs:
+  build:
+    name: build-${{ matrix.brand }}
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - brand: main
+            dir: wql-app-main/wql-app-main
+          - brand: beijixing
+            dir: wql-app-brand-beijixing/wql-app-brand-beijixing
+          - brand: jiguang
+            dir: wql-app-brand-jiguang/wql-app-brand-jiguang
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 环境信息
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          ls -d ${{ matrix.dir }}
+
+      - name: 安装 Theos
+        run: |
+          set -e
+          brew install ldid xz 2>/dev/null || true
+          export THEOS=$HOME/theos
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          VER=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "SDK: $SDK ($VER)"
+          mkdir -p "$THEOS/sdks"
+          ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS${VER}.sdk"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: 编译 ${{ matrix.brand }}
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -e
+          make clean || true
+          make -j"$(sysctl -n hw.ncpu)" package
+          make ipa
+          ls -lh WQLApp.ipa
+          shasum -a 256 WQLApp.ipa
+
+      # 剥掉 Theos/ldid 预签名（entitlements 是 $(...) 占位符），产出可直接代签的无签名包
+      - name: 剥离签名（供代签）
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -euo pipefail
+          BRAND="${{ matrix.brand }}"
+          WORK=$(mktemp -d)
+          unzip -q WQLApp.ipa -d "$WORK"
+          APP=$(ls -d "$WORK"/Payload/*.app | head -1)
+          echo "APP=$APP"
+
+          find "$APP" -name '_CodeSignature' -type d -prune -exec rm -rf {} + || true
+          rm -f "$APP/embedded.mobileprovision" 2>/dev/null || true
+
+          removed=0
+          while IFS= read -r -d '' f; do
+            if file "$f" | grep -q 'Mach-O'; then
+              if codesign --remove-signature "$f" 2>/dev/null; then removed=$((removed+1)); fi
+            fi
+          done < <(find "$APP" -type f -print0)
+          echo "已剥签的 Mach-O 数量: $removed"
+
+          EXE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Info.plist")
+          if codesign -dv "$APP/$EXE" 2>&1 | grep -q 'code object is not signed'; then
+            echo "主二进制已无签名"
+          else
+            echo "仍残留签名："; codesign -dv "$APP/$EXE" 2>&1 || true; exit 1
+          fi
+
+          ( cd "$WORK" && zip -qry "$OLDPWD/${BRAND}-unsigned.ipa" Payload )
+          ls -lh "${BRAND}-unsigned.ipa"
+
+          lipo -info "$APP/$EXE" || true
+          lipo -thin arm64 "$APP/$EXE" -output "$WORK/exe-arm64" 2>/dev/null && {
+            mv "$WORK/exe-arm64" "$APP/$EXE"; chmod +x "$APP/$EXE"
+            ( cd "$WORK" && zip -qry "$OLDPWD/${BRAND}-arm64-unsigned.ipa" Payload )
+            echo "已生成 arm64 瘦身无签名版"
+          } || echo "（无 arm64 切片，跳过瘦身版）"
+
+      - name: 包内自检（端点 + 签名状态）
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -e
+          D=$(mktemp -d)
+          unzip -q "${{ matrix.brand }}-unsigned.ipa" -d "$D"
+          APP=$(ls -d "$D"/Payload/*.app | head -1)
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier"  "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Info.plist"
+          grep -o "H5_URL = '[^']*'" "$APP/cover.html" || true
+          grep -o "FALLBACK_ENDPOINT = '[^']*'" "$APP/cover.html" || true
+          echo "--- 签名状态（应为 not signed）---"
+          codesign -dv "$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")" 2>&1 | head -3 || true
+
+      - name: 上传产物（无签名版）
+        uses: actions/upload-artifact@v4
+        with:
+          name: wql27-ipa-${{ matrix.brand }}
+          path: |
+            ${{ matrix.dir }}/${{ matrix.brand }}-unsigned.ipa
+            ${{ matrix.dir }}/${{ matrix.brand }}-arm64-unsigned.ipa
+          if-no-files-found: warn

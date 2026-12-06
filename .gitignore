@@ -1,0 +1,6 @@
+﻿*.zip
+.DS_Store
+*.ipa
+build/
+.building/
+_nested_git_backup/
