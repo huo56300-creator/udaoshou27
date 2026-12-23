@@ -1,0 +1,9 @@
+﻿.theos/
+.ipa/
+*.ipa
+*.zip
+*.tar.gz
+build/
+Packages/
+*.o
+*.dSYM/

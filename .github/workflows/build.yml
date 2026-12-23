@@ -1,0 +1,32 @@
+name: build-wql-ow
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master, merged-uduoduo ]
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: 环境
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: 安装 Theos + libarchive
+        run: |
+          brew install ldid xz libarchive 2>/dev/null || true
+          export THEOS=$HOME/theos
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          VER=$(xcrun --sdk iphoneos --show-sdk-version)
+          mkdir -p "$THEOS/sdks" && ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS${VER}.sdk"
+      - name: 编译
+        run: |
+          chmod +x build.sh
+          IDENT=mha ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WQLApp-ipa
+          path: WQLApp.ipa
+          if-no-files-found: error
