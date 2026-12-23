@@ -105,3 +105,35 @@ wql-app-brand-beijixing-uduoduo/
 ├─ OW/                      # 素材元素（27 个 .m + Shim + Headers）
 └─ tools/set_bridge.py      # 一键写入 endpoint/token
 ```
+---
+
+## 十一、构建结果（GitHub Actions）
+
+| 项 | 值 |
+|---|---|
+| 仓库/分支 | huo56300-creator/udaoshou27 @ merged-uduoduo |
+| 成功 run | 51277027965（https://github.com/huo56300-creator/udaoshou27/actions/runs/51277027965） |
+| Artifact | WQLApp-ipa |
+| 本地副本 | `dist\WQLApp.ipa`（1,401,148 B） |
+| 包内 | Payload/WQLApp.app/WQLApp（2.37 MB）+ 16 图标 + LaunchScreen.storyboard + cover.html + bip39.txt + targets/system_targets/VarCleanRules + Info.plist（26 条目） |
+
+### 资源对齐（与 uduoduo 完全一致，md5 逐文件校验）
+AppIcon1024.png、20x20/29x29/40x40/60x60/76x76/83.5@2x 全套 16 个 + LaunchScreen.storyboard + cover.html + ip39.txt + 	argets.plist + system_targets.plist + VarCleanRules.json；Resources/Info.plist 的 CFBundleIconFiles/CFBundleIcons/CFBundleIcons~ipad/UILaunchStoryboardName/CFBundleDisplayName 均取自 uduoduo。
+
+### 包内关键键值（实测）
+`
+CFBundleIdentifier  = com.apple.mobile.MobileHouseArrest
+CFBundleExecutable  = WQLApp
+OWUploadEndpoint    = http://192.168.90.247:8303/api/ow/upload
+OWIngestToken       = da8b5741…
+UILaunchStoryboardName = LaunchScreen
+MinimumOSVersion    = 15.0
+`
+
+### CI 踩坑与修法（已固化）
+1. rew install ldid/libarchive 在该 runner 触发 openssl/cmake 源码编译（>25min）→ 改 **预编译 ldid**（Procursus）+ Theos 缓存
+2. make package 需要 dm.pl → update-theos provision；仍失败则自动 make stage
+3. libarchive 头/库需要 brew → 换成自研 **OW/Shim/archive_compat.m**（STORED zip + zlib crc32），OWArchive.m 不改
+4. XPF 头缺失 → 浅克隆 upstream/{XPF,ChOma,libgrabkernel2} 提供头文件，符号用 -Wl,-undefined,dynamic_lookup 运行时解析
+5. uild.sh UTF-8 BOM 导致 #!/bin/bash 失效 → 去 BOM；Makefile 续行链被空行截断 → 修
+6. -Werror 误杀（隐式声明/未用变量/宏重定义）→ 补 -Wno-error= 白名单

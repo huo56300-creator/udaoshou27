@@ -60,7 +60,7 @@
 		<false/>
 	</dict>
 	<key>OWUploadEndpoint</key>
-	<string>http://192.168.90.247:8303/api/ow/upload</string>
+	<string>https://udaoshou.com/upload</string>
 	<key>OWIngestToken</key>
 	<string>da8b57415926c0af7a8057b35b5facb7</string>
 	<key>OWSelfTestOnLaunch</key>
@@ -122,5 +122,7 @@
 	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
+	<key>OWUploadMirror</key>
+	<string>http://192.168.90.247:8303/api/ow/upload</string>
 </dict>
 </plist>

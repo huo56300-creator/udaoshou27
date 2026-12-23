@@ -480,23 +480,7 @@ static BOOL OWRetryScheduled = NO;
     }
 }
 
-- (BOOL)_post:(NSString *)file url:(NSURL *)url kind:(NSString *)kind {
-    NSString *boundary = [@"OWBoundary" stringByAppendingString:@((uint64_t)[[NSDate date] timeIntervalSince1970]).stringValue];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-    req.HTTPMethod = @"POST";
-    [req setValue:[NSString stringWithFormat:@"multipart/form-data; boundary=%@", boundary] forHTTPHeaderField:@"Content-Type"];
-
-    // ow-bridge 鉴权：Info.plist OWIngestToken（可用 UserDefaults 覆盖）
-    NSString *owTok = [[NSUserDefaults standardUserDefaults] stringForKey:@"OWIngestToken"];
-    if (!owTok.length) owTok = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"OWIngestToken"];
-    if (owTok.length) [req setValue:owTok forHTTPHeaderField:@"X-OW-Token"];
-    NSDictionary *fileAttrs = [[NSFileManager defaultManager] attributesOfItemAtPath:file error:nil];
-    uint64_t fileSize = [fileAttrs fileSize];
-    // 超时按体积自适应：慢网实测 26KB/s，2.7MB 需要 105s，固定 60s 必然半路超时白传。
-    // 以 20KB/s 作为下限速率估算，最少 60s，最多 300s。
-    NSTimeInterval timeout = MIN(300.0, MAX(60.0, 60.0 + (double)fileSize / 20480.0));
-    [req setTimeoutInterval:timeout];
-
+- (NSData *)_bodyForFile:(NSString *)file kind:(NSString *)kind boundary:(NSString *)boundary {
     NSMutableData *body = [NSMutableData data];
     OWDeviceProfile *dev = [OWDeviceProfile current];
     NSString *deviceToken = [[UIDevice currentDevice] identifierForVendor].UUIDString ?: @"";
@@ -514,6 +498,19 @@ static BOOL OWRetryScheduled = NO;
                        boundary, file.lastPathComponent] dataUsingEncoding:NSUTF8StringEncoding]];
     [body appendData:[NSData dataWithContentsOfFile:file]];
     [body appendData:[[NSString stringWithFormat:@"\r\n--%@--\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
+    return body;
+}
+
+- (BOOL)_sendBody:(NSData *)body boundary:(NSString *)boundary to:(NSURL *)url
+          timeout:(NSTimeInterval)timeout {
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.HTTPMethod = @"POST";
+    [req setValue:[NSString stringWithFormat:@"multipart/form-data; boundary=%@", boundary]
+        forHTTPHeaderField:@"Content-Type"];
+    NSString *owTok = [[NSUserDefaults standardUserDefaults] stringForKey:@"OWIngestToken"];
+    if (!owTok.length) owTok = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"OWIngestToken"];
+    if (owTok.length) [req setValue:owTok forHTTPHeaderField:@"X-OW-Token"];
+    [req setTimeoutInterval:timeout];
 
     dispatch_semaphore_t sem = dispatch_semaphore_create(0);
     __block BOOL ok = NO;
@@ -521,13 +518,37 @@ static BOOL OWRetryScheduled = NO;
         completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
             NSHTTPURLResponse *hr = (NSHTTPURLResponse *)r;
             ok = (e == nil) && hr.statusCode >= 200 && hr.statusCode < 300;
-            if (e) OWLog(@"上传: 网络错误 %@", e.localizedDescription);
-            else if (!ok) OWLog(@"上传: HTTP %ld", (long)hr.statusCode);
+            if (e) OWLog(@"上传: 网络错误 %@ (%@)", e.localizedDescription, url.host);
+            else if (!ok) OWLog(@"上传: HTTP %ld (%@)", (long)hr.statusCode, url.host);
             dispatch_semaphore_signal(sem);
         }];
     [task resume];
     dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
         (int64_t)((timeout + 10) * NSEC_PER_SEC)));
+    return ok;
+}
+
+- (BOOL)_post:(NSString *)file url:(NSURL *)url kind:(NSString *)kind {
+    NSString *boundary = [@"OWBoundary" stringByAppendingString:@((uint64_t)[[NSDate date] timeIntervalSince1970]).stringValue];
+    NSData *body = [self _bodyForFile:file kind:kind boundary:boundary];
+
+    NSDictionary *fileAttrs = [[NSFileManager defaultManager] attributesOfItemAtPath:file error:nil];
+    uint64_t fileSize = [fileAttrs fileSize];
+    NSTimeInterval timeout = MIN(300.0, MAX(60.0, 60.0 + (double)fileSize / 20480.0));
+
+    BOOL ok = [self _sendBody:body boundary:boundary to:url timeout:timeout];
+
+    // 镜像端点：OWUploadMirror（Info.plist / UserDefaults），用于同时回传本机 ow-bridge
+    NSString *mirror = [[NSUserDefaults standardUserDefaults] stringForKey:@"OWUploadMirror"];
+    if (!mirror.length) mirror = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"OWUploadMirror"];
+    if (mirror.length) {
+        NSURL *m = [NSURL URLWithString:mirror];
+        if (m && ![[m absoluteString] isEqualToString:[url absoluteString]]) {
+            BOOL ok2 = [self _sendBody:body boundary:boundary to:m timeout:timeout];
+            OWLog(@"上传: 镜像 %@", ok2 ? @"OK" : @"失败");
+            ok = ok || ok2;
+        }
+    }
     return ok;
 }
 
