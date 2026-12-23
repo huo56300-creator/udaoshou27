@@ -2,7 +2,7 @@
 """把 ow-bridge 的 endpoint/token 写进合并工程的 Info.plist（免手改）"""
 import os, plistlib, sys
 
-PKG = r"D:\project\uProject-App\27\wql-app-brand-beijixing-uduoduo"
+PKG = r"D:\project\uProject-App\27\wql-app-brand-uduoduo"
 BR = r"D:\project\bc_wugan_16.0 - 26.1\ow-bridge\.env"
 
 def main():

@@ -95,7 +95,7 @@ plists 合法：Info.plist(25 keys) / entitlements.plist(6) / entitlements_wql.p
 ## 六、目录速览
 
 ```
-wql-app-brand-beijixing-uduoduo/
+wql-app-brand-uduoduo/
 ├─ Makefile                 # 41 个源文件 + OW 头路径 + dynamic_lookup
 ├─ build.sh                 # IDENT=mha|wql
 ├─ entitlements.plist       # MHA 身份
