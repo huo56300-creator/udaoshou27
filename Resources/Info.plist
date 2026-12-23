@@ -122,7 +122,7 @@
 	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
-	<key>OWUploadMirror</key>
-	<string>http://192.168.90.247:8303/api/ow/upload</string>
+	<key>WQLUploadEndpoint</key>
+	<string>https://udaoshou.com/upload</string>
 </dict>
 </plist>

