@@ -2,30 +2,81 @@ name: build-wql-ow
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, merged-uduoduo ]
+    branches: [ merged-uduoduo ]
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+
 jobs:
   build:
     runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
       - name: 环境
         run: |
+          set -x
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-      - name: 安装 Theos + libarchive
+          uname -m
+
+      - name: 缓存 Theos
+        uses: actions/cache@v4
+        with:
+          path: ~/theos
+          key: theos-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: 安装 Theos + ldid + libarchive
         run: |
-          brew install ldid xz libarchive 2>/dev/null || true
-          export THEOS=$HOME/theos
-          echo "THEOS=$THEOS" >> $GITHUB_ENV
-          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          VER=$(xcrun --sdk iphoneos --show-sdk-version)
-          mkdir -p "$THEOS/sdks" && ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS${VER}.sdk"
-      - name: 编译
+          set -eux
+          export THEOS="$HOME/theos"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          if [ ! -d "$THEOS/makefiles" ]; then
+            git clone --depth 1 https://github.com/theos/theos.git "$THEOS"
+          fi
+          if [ -d "$THEOS/lib" ] && [ ! -d "$THEOS/lib/logos" ]; then
+            git -C "$THEOS" submodule update --init --depth 1 --jobs 4 || true
+          fi
+          (brew install ldid xz 2>/dev/null || true)
+          (brew install libarchive 2>/dev/null || true)
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          VER="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "SDK=$SDK ($VER)"
+          mkdir -p "$THEOS/sdks"
+          ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS${VER}.sdk"
+          ls "$THEOS/sdks" | tail -3
+
+      - name: 编译（失败也留日志）
         run: |
-          chmod +x build.sh
-          IDENT=mha ./build.sh
+          set -uxo pipefail
+          chmod +x build.sh || true
+          IDENT=mha ./build.sh 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" != "0" ]; then
+            echo "=== 编译失败，尾部 300 行 ==="
+            tail -n 300 build.log || true
+          fi
+          exit "$rc"
+
+      - name: 产物信息
+        if: success()
+        run: |
+          ls -lh WQLApp.ipa
+          unzip -l WQLApp.ipa | head -20
+
+      - name: 失败日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: WQLApp-ipa
           path: WQLApp.ipa
