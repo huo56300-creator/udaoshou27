@@ -7,3 +7,4 @@ build/
 Packages/
 *.o
 *.dSYM/
+upstream/

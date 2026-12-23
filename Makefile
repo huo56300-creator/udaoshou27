@@ -4,6 +4,8 @@ TARGET := iphone:clang:latest:15.0
 include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = WQLApp
+UP ?= $(CURDIR)/upstream
+UP ?= $(CURDIR)/upstream
 OW := $(CURDIR)/OW
 
 WQLApp_FILES = \
@@ -55,7 +57,7 @@ WQLApp_CFLAGS = -fobjc-arc -O2 -Wall \
 	-Wno-deprecated-declarations -Wno-pointer-sign -Wno-int-conversion \
 	-Wno-error=format -Wno-error=format-extra-args -Wno-error=incompatible-pointer-types \
 	-Wno-error=nullability-completeness \
--I$(OW)/Shim \
+	-I$(OW)/Shim -I$(UP)/XPF/src -I$(UP)/ChOma/include -I$(UP)/libgrabkernel2/include \
 	-I$(OW)/Headers \
 	-I$(OW)/Common \
 	-I$(OW)/Container \
