@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--from-profile", help=".mobileprovision 路径（推荐）")
     ap.add_argument("--team", help="Team ID（无 profile 时手填）")
     ap.add_argument("--bundle", required=True, help="必须等于 Info.plist 的 CFBundleIdentifier")
+    ap.add_argument("--group", action="append", default=[],
+                    help="App Group（可多次，如 group.com.xxx.yy）；--from-profile 未带时会补上")
     ap.add_argument("--keychain", action="append", default=[])
     ap.add_argument("--with-token", action="store_true")
     ap.add_argument("--associated-domains")
@@ -60,6 +62,16 @@ def main():
         kc = ent.get("keychain-access-groups")
         if kc:
             out["keychain-access-groups"] = list(kc)
+        pg = ent.get("com.apple.security.application-groups") or []
+        if isinstance(pg, str):
+            pg = [pg]
+        groups = list(a.group) or list(pg)
+        if groups:
+            out["com.apple.security.application-groups"] = groups
+            if pg and not a.group:
+                print("[profile] application-groups =", list(pg))
+            elif a.group and pg and set(a.group) - set(pg):
+                print("[warn] 你给的 group %s 不在 profile 的 %s 里 → 会被签名拒绝" % (a.group, list(pg)))
         for k in ("com.apple.developer.associated-domains", "aps-environment",
                   "com.apple.developer.default-data-protection"):
             if k in ent:
@@ -76,6 +88,8 @@ def main():
         out["keychain-access-groups"] = kc
         if a.associated_domains:
             out["com.apple.developer.associated-domains"] = a.associated_domains
+        if a.group:
+            out["com.apple.security.application-groups"] = list(a.group)
         if a.aps:
             out["aps-environment"] = a.aps
 
