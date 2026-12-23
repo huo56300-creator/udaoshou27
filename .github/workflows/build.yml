@@ -58,7 +58,7 @@ jobs:
           if ! command -v ldid >/dev/null 2>&1; then
             curl -fsSL -o /tmp/ldid https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64 \
               && sudo install -m 0755 /tmp/ldid /usr/local/bin/ldid \
-              || echo "!! ldid 涓嬭浇澶辫触锛堣嫢鎶ラ敊鍐嶇湅鏃ュ織锛?
+              || echo "!! ldid download failed"
           fi
           ldid -v 2>/dev/null || true
           ls "$THEOS/sdks" | tail -3
