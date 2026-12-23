@@ -1,5 +1,6 @@
-#!/bin/bash
+﻿#!/bin/bash
 set -e
+set -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 
@@ -13,27 +14,31 @@ echo "==> identity=$IDENT bundle=$ID entitlements=$ENT"
 
 [ -z "$THEOS" ] && export THEOS="$HOME/theos"
 echo "    THEOS=$THEOS"
-
 make clean 2>/dev/null || true
 
-echo "==> make package（ldid 签名；失败则退回 stage）"
-if ! make -j"$(sysctl -n hw.ncpu)" package 2>&1 | tee build.log; then
-  echo "!! package 失败，尝试 make stage"
+: > build.log
+echo "==> make package"
+if make -j"$(sysctl -n hw.ncpu)" package 2>&1 | tee -a build.log; then
+  echo "    package OK"
+else
+  echo "!! package 澶辫触锛堝彲鑳界己 dm.pl锛夛紝閫€鍥?make stage"
   make -j"$(sysctl -n hw.ncpu)" stage 2>&1 | tee -a build.log || true
 fi
 
 APP="$(ls -d .theos/_/Applications/WQLApp.app 2>/dev/null | head -1)"
 if [ -z "$APP" ]; then
-  echo "!! 未生成 .app（见 build.log 尾部）"
-  tail -n 120 build.log || true
+  APP="$(find .theos -maxdepth 4 -name 'WQLApp.app' -type d 2>/dev/null | head -1)"
+fi
+if [ -z "$APP" ]; then
+  echo "!! 鏈敓鎴?.app锛宐uild.log 灏鹃儴锛?
+  tail -n 150 build.log || true
   exit 1
 fi
 
-echo "==> 打包 IPA（$APP）"
+echo "==> 鎵撳寘 IPA锛?APP锛?
 rm -rf .ipa && mkdir -p .ipa/Payload
 cp -R "$APP" .ipa/Payload/
 ( cd .ipa && zip -qry ../WQLApp.ipa Payload )
 ls -lh WQLApp.ipa
 echo
-echo "签名（如未在 CI 内签）： ldid -S$ENT Payload/WQLApp.app/WQLApp"
-echo "或： codesign -f -s <identity> --entitlements $ENT Payload/WQLApp.app"
+echo "绛惧悕锛圕I 鍐呭凡鐢?theos 鐢?$ENT 澶勭悊锛涙墜宸ユ椂锛夛細 ldid -S$ENT Payload/WQLApp.app/WQLApp"
