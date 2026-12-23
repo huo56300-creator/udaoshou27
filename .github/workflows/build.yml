@@ -1,4 +1,4 @@
-﻿name: build-wql-ow
+name: build-wql-ow
 on:
   workflow_dispatch:
   push:
