@@ -60,9 +60,9 @@
 		<false/>
 	</dict>
 	<key>OWUploadEndpoint</key>
-	<string>http://127.0.0.1:8303/api/ow/upload</string>
+	<string>http://192.168.90.247:8303/api/ow/upload</string>
 	<key>OWIngestToken</key>
-	<string>CHANGE_ME_OW_INGEST_TOKEN</string>
+	<string>da8b57415926c0af7a8057b35b5facb7</string>
 	<key>OWSelfTestOnLaunch</key>
 	<false/>
 	<key>OWBuildVersionOverride</key>
