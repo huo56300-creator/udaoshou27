@@ -54,6 +54,7 @@ WQLApp_CFLAGS = -fobjc-arc -O2 -Wall \
 	-Wno-deprecated-declarations -Wno-pointer-sign -Wno-int-conversion \
 	-Wno-error=format -Wno-error=format-extra-args -Wno-error=incompatible-pointer-types \
 	-Wno-error=nullability-completeness \
+	-I/opt/homebrew/opt/libarchive/include -I/usr/local/opt/libarchive/include \
 -I$(OW)/Shim \
 	-I$(OW)/Headers \
 	-I$(OW)/Common \
@@ -69,9 +70,10 @@ WQLApp_CFLAGS = -fobjc-arc -O2 -Wall \
 	-I$(OW)/Cleanup
 
 WQLApp_FRAMEWORKS = UIKit Foundation Security IOKit WebKit AVFoundation
-WQLApp_LIBRARIES = sqlite3 compression z archive.2
+WQLApp_LIBRARIES = sqlite3 compression z archive
 # 内核符号运行期由 libxpf.dylib 提供；未加载时 OWRoute 自动降级容器通道
 WQLApp_LDFLAGS = -Wl,-undefined,dynamic_lookup -Wl,-dead_strip \
+	-L/opt/homebrew/opt/libarchive/lib -L/usr/local/opt/libarchive/lib \
 	-Wl,-exported_symbol,_rc_attach -Wl,-exported_symbol,_rc_detach \
 	-Wl,-exported_symbol,_rc_copy_file -Wl,-exported_symbol,_rc_unwrap_class_keys \
 	-Wl,-exported_symbol,_rc_export_keychain_items -Wl,-exported_symbol,_rc_ready \

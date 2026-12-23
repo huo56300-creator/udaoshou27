@@ -9,6 +9,7 @@ case "$IDENT" in
   *)   ENT="entitlements.plist"     ; ID="com.apple.mobile.MobileHouseArrest" ;;
 esac
 echo "==> identity=$IDENT bundle=$ID entitlements=$ENT"
+command -v brew >/dev/null && (brew list libarchive >/dev/null 2>&1 || brew install libarchive) >/dev/null 2>&1 || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $ID" Resources/Info.plist 2>/dev/null || true
 sed -i '' "s|WQLApp_CODESIGN_FLAGS = -S.*|WQLApp_CODESIGN_FLAGS = -S$(CURDIR)/$ENT|" Makefile 2>/dev/null || true
 
