@@ -5,14 +5,14 @@ on:
     branches: [ merged-uduoduo ]
 
 env:
+  THEOS: ${{ github.workspace }}/.theos-cache/theos
   HOMEBREW_NO_AUTO_UPDATE: "1"
-  HOMEBREW_NO_INSTALL_CLEANUP: "1"
-  HOMEBREW_NO_ANALYTICS: "1"
+  HOMEBREW_NO_INSTALL_UPGRADE: "1"
 
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -26,46 +26,43 @@ jobs:
       - name: 缓存 Theos
         uses: actions/cache@v4
         with:
-          path: ~/theos
-          key: theos-${{ runner.os }}-${{ runner.arch }}-v1
+          path: .theos-cache/theos
+          key: theos-${{ runner.os }}-${{ runner.arch }}-v2
 
-      - name: 安装 Theos + ldid + libarchive
+      - name: Theos + ldid（不用 brew）
         run: |
           set -eux
-          export THEOS="$HOME/theos"
-          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
           if [ ! -d "$THEOS/makefiles" ]; then
             git clone --depth 1 https://github.com/theos/theos.git "$THEOS"
           fi
-          if [ -d "$THEOS/lib" ] && [ ! -d "$THEOS/lib/logos" ]; then
-            git -C "$THEOS" submodule update --init --depth 1 --jobs 4 || true
-          fi
-          (brew install ldid xz 2>/dev/null || true)
-          (brew install libarchive 2>/dev/null || true)
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           VER="$(xcrun --sdk iphoneos --show-sdk-version)"
           echo "SDK=$SDK ($VER)"
           mkdir -p "$THEOS/sdks"
           ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS${VER}.sdk"
+          if ! command -v ldid >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/ldid https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64 \
+              && sudo install -m 0755 /tmp/ldid /usr/local/bin/ldid \
+              || echo "!! ldid 下载失败（若报错再看日志）"
+          fi
+          ldid -v 2>/dev/null || true
           ls "$THEOS/sdks" | tail -3
 
-      - name: 编译（失败也留日志）
+      - name: 编译
         run: |
           set -uxo pipefail
           chmod +x build.sh || true
-          IDENT=mha ./build.sh 2>&1 | tee build.log
-          rc=${PIPESTATUS[0]}
-          if [ "$rc" != "0" ]; then
-            echo "=== 编译失败，尾部 300 行 ==="
-            tail -n 300 build.log || true
-          fi
-          exit "$rc"
+          IDENT=mha ./build.sh
+          rc=$?
+          if [ "$rc" != "0" ]; then echo "=== build.log 尾部 ==="; tail -n 200 build.log || true; fi
+          exit $rc
 
       - name: 产物信息
         if: success()
         run: |
           ls -lh WQLApp.ipa
-          unzip -l WQLApp.ipa | head -20
+          unzip -l WQLApp.ipa | head -30
+          unzip -p WQLApp.ipa Payload/WQLApp.app/Info.plist | plutil -p - | head -40 || true
 
       - name: 失败日志
         if: failure()
