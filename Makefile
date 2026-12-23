@@ -60,7 +60,6 @@ WQLApp_CFLAGS = -fobjc-arc -O2 -Wall \
 	-Wno-error=unused-but-set-variable -Wno-error=implicit-function-declaration \
 	-Wno-error=macro-redefined -Wno-error=incompatible-function-pointer-types \
 	-Wno-error=deprecated-declarations -Wno-error=unused-variable \
-
 	-I$(OW)/Shim -I$(UP)/XPF/src -I$(UP)/ChOma/include -I$(UP)/libgrabkernel2/include \
 	-I$(OW)/Headers \
 	-I$(OW)/Common \
