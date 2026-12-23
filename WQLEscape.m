@@ -8,6 +8,25 @@
 #import <sys/stat.h>
 #import <sys/mount.h>
 #import <sys/sysctl.h>
+#import <Security/Security.h>
+
+/* Security 私有符号（SecTask*）：用 dlsym 解析，避免不同 iOS 版本符号缺失 */
+typedef void *(*wql_sectask_create_t)(CFAllocatorRef);
+typedef CFTypeRef (*wql_sectask_copy_ent_t)(void *, CFStringRef, CFErrorRef **);
+static wql_sectask_create_t   gSecTaskCreate  = NULL;
+static wql_sectask_copy_ent_t gSecTaskCopyEnt = NULL;
+static BOOL gSecTaskResolved = NO;
+
+static void wql_resolve_sectask(void) {
+    if (gSecTaskResolved) return;
+    gSecTaskResolved = YES;
+    void *h = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW | RTLD_LOCAL);
+    void *sym = h ? dlsym(h, "SecTaskCreateFromSelf") : dlsym(RTLD_DEFAULT, "SecTaskCreateFromSelf");
+    if (sym) gSecTaskCreate = (wql_sectask_create_t)sym;
+    sym = h ? dlsym(h, "SecTaskCopyValueForEntitlement") : dlsym(RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
+    if (sym) gSecTaskCopyEnt = (wql_sectask_copy_ent_t)sym;
+}
+
 
 #pragma mark - 私有 API 类型
 
@@ -47,6 +66,8 @@ static const uint64_t kFlagAlt     = 0x0000000800000000ULL;
 @interface WQLEscape ()
 @property (nonatomic, strong) NSRecursiveLock *lock;
 - (void)vlog:(NSString *)fmt, ...;
+- (NSArray<NSString *> *)entitlementGroups;
+- (NSString *)signedApplicationIdentifier;
 - (uint64_t)preferredFlag;
 - (NSString *)deviceModel;
 - (int64_t)runQueryForGroup:(NSString *)group flags:(uint64_t)flags;
@@ -140,10 +161,65 @@ static const uint64_t kFlagAlt     = 0x0000000800000000ULL;
     return ok;
 }
 
+- (NSArray<NSString *> *)entitlementGroups {
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    wql_resolve_sectask();
+    if (!gSecTaskCreate || !gSecTaskCopyEnt) return out;
+    void *task = gSecTaskCreate(kCFAllocatorDefault);
+    if (!task) return out;
+    CFTypeRef v = gSecTaskCopyEnt(task, CFSTR("com.apple.security.application-groups"), NULL);
+    if (v) {
+        if (CFGetTypeID(v) == CFArrayGetTypeID()) {
+            for (id g in (__bridge NSArray *)v) {
+                if ([g isKindOfClass:[NSString class]] && [(NSString *)g length]) [out addObject:g];
+            }
+        } else if (CFGetTypeID(v) == CFStringGetTypeID()) {
+            NSString *g = (__bridge NSString *)v;
+            if (g.length) [out addObject:g];
+        } else if (CFGetTypeID(v) == CFDictionaryGetTypeID()) {
+            for (id g in [(__bridge NSDictionary *)v allKeys]) {
+                if ([g isKindOfClass:[NSString class]] && [(NSString *)g length]) [out addObject:g];
+            }
+        }
+        CFRelease(v);
+    }
+    CFRelease((CFTypeRef)task);
+    return out;
+}
+
+/// 自身签名里的 application-identifier（形如 TEAMID.bundle.id）
+- (NSString *)signedApplicationIdentifier {
+    wql_resolve_sectask();
+    if (!gSecTaskCreate || !gSecTaskCopyEnt) return nil;
+    void *task = gSecTaskCreate(kCFAllocatorDefault);
+    if (!task) return nil;
+    NSString *out = nil;
+    CFTypeRef v = gSecTaskCopyEnt(task, CFSTR("application-identifier"), NULL);
+    if (v) {
+        if (CFGetTypeID(v) == CFStringGetTypeID()) out = [(__bridge NSString *)v copy];
+        CFRelease(v);
+    }
+    CFRelease((CFTypeRef)task);
+    return out;
+}
+
 - (NSString *)groupIdentifier {
     if (_groupIdentifier.length) return _groupIdentifier;
-    NSString *v = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WQLAppGroup"];
-    return v;
+
+    // 1) Info.plist 显式声明（构建期注入 / 手工改包）
+    NSBundle *b = [NSBundle mainBundle];
+    for (NSString *k in @[@"WQLAppGroup", @"OWAppGroup", @"AppGroup", @"CFBundleAppGroup"]) {
+        id v = [b objectForInfoDictionaryKey:k];
+        if ([v isKindOfClass:[NSString class]] && [(NSString *)v length]) return v;
+    }
+
+    // 2) 回退：直接读自身签名里的 com.apple.security.application-groups
+    //    这样"签名工具把 profile 的 group 带进来了"也能用，不依赖 Info.plist。
+    NSArray<NSString *> *groups = [self entitlementGroups];
+    for (NSString *g in groups) {
+        if ([[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:g]) return g;
+    }
+    return groups.firstObject;
 }
 
 - (NSURL *)groupContainerURL {
@@ -166,6 +242,10 @@ static const uint64_t kFlagAlt     = 0x0000000800000000ULL;
         @"group": self.groupIdentifier ?: @"(未配置)",
         @"groupPath": root.path ?: @"(nil)",
         @"groupOK": @(root != nil),
+        @"groupID": self.groupIdentifier ?: @"(nil)",
+        @"groupsInSignature": [[self entitlementGroups] componentsJoinedByString:@","] ?: @"",
+        @"appid": [self signedApplicationIdentifier] ?: @"(nil)",
+        @"bid": [[NSBundle mainBundle] bundleIdentifier] ?: @"(nil)",
         @"symbolsOK": @(symbols),
         @"symbolsError": err ?: @"",
         @"flagsFirst": [NSString stringWithFormat:@"0x%llx",

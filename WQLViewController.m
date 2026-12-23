@@ -628,9 +628,13 @@ static NSString *WQLBuiltinEndpoint(void) {
     }
 
     // 用自己 App Group 容器做一个最小闭环验证
+    NSString *gid = [[WQLEscape shared] groupIdentifier];
+    if (!gid.length) {
+        [self logText:@"group 标识为 nil：签名里没有 com.apple.security.application-groups"];
+        return;
+    }
     NSURL *groupRoot = [[NSFileManager defaultManager]
-                        containerURLForSecurityApplicationGroupIdentifier:
-                        [[WQLEscape shared] groupIdentifier]];
+                        containerURLForSecurityApplicationGroupIdentifier:gid];
     if (!groupRoot) {
         [self logText:@"group 容器为 nil：描述文件里没有这个 App Group，通道不可用"];
         return;

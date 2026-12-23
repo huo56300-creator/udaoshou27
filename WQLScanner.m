@@ -1043,9 +1043,15 @@ static uint64_t WQLFNV1a(const char *s) {
           [diag[@"symbolsOK"] boolValue] ? @"内核接口可用" : @"接口缺失",
           diag[@"flagsFirst"]];
     if (![diag[@"groupOK"] boolValue]) {
-        [self log:@"    ⛔ 没有共享目录：签名没带 App Group，后面无法继续"];
+        [self log:@"      group 标识：%@", diag[@"groupID"]];
+        [self log:@"      签名内 group 列表：%@", diag[@"groupsInSignature"] ?: @"(空)"];
+        [self log:@"      application-identifier：%@", diag[@"appid"]];
+        [self log:@"      bundle id：%@", diag[@"bid"]];
+        [self log:@"      ⛔ 没有共享目录：签名没带 App Group（entitlements 缺 com.apple.security.application-groups，"
+                 "或 Info.plist 的 WQLAppGroup 未指向同一 group），本轮无法继续"];
         return @[];
     }
+    [self log:@"      共享组：%@", diag[@"groupID"] ?: @"(nil)"];
     self.lastRunUsable = YES;
 
     NSArray<NSString *> *allRoots = [self defaultRoots];

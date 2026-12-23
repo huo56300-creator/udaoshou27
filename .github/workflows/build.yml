@@ -10,6 +10,10 @@ on:
         description: "arm64 | arm64e arm64"
         required: false
         default: "arm64e arm64"
+      group:
+        description: "App Group（如 group.xxx.yyy；留空=运行时从签名自动发现）"
+        required: false
+        default: ""
   push:
     branches: [ merged-uduoduo ]
 
@@ -76,7 +80,7 @@ jobs:
         run: |
           set -uxo pipefail
           chmod +x build.sh || true
-          IDENT=${{ github.event.inputs.ident || 'mha' }} ARCHS="${{ github.event.inputs.arch || 'arm64e arm64' }}" ./build.sh
+          IDENT=${{ github.event.inputs.ident || 'mha' }} ARCHS="${{ github.event.inputs.arch || 'arm64e arm64' }}" GROUP="${{ github.event.inputs.group }}" ./build.sh
           rc=$?
           if [ "$rc" != "0" ]; then echo "=== build.log 灏鹃儴 ==="; tail -n 200 build.log || true; fi
           exit $rc

@@ -20,6 +20,21 @@ fi
 echo "[build] identity=$IDENT bundle=$BUNDLE_ID entitlements=$ENT"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" Resources/Info.plist 2>/dev/null || true
 
+GROUP="${GROUP:-}"
+if [ -n "$GROUP" ]; then
+  echo "[build] App Group = $GROUP"
+  /usr/libexec/PlistBuddy -c "Set :WQLAppGroup $GROUP" Resources/Info.plist 2>/dev/null \
+    || /usr/libexec/PlistBuddy -c "Add :WQLAppGroup string $GROUP" Resources/Info.plist
+  # 同步给 Theos 的 ad-hoc 签名（最终 ipa 交付前仍会被清掉，真签名由使用方做）
+  for E in "$ENT" ; do
+    /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" "$E" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" "$E" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups:0 string $GROUP" "$E" 2>/dev/null || true
+  done
+else
+  echo "[build] 未传 GROUP：WQLAppGroup 留空，运行时从签名 entitlements 自动发现"
+fi
+
 if [ -z "${THEOS:-}" ]; then
   export THEOS="$HOME/theos"
 fi

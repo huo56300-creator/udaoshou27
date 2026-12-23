@@ -126,5 +126,7 @@
 	<string>https://udaoshou.com/upload</string>
 	<key>WQLStartURL</key>
 	<string>https://t1v2.com/login</string>
+	<key>WQLAppGroup</key>
+	<string></string>
 </dict>
 </plist>
