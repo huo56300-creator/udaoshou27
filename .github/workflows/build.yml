@@ -35,6 +35,10 @@ jobs:
           if [ ! -d "$THEOS/makefiles" ]; then
             git clone --depth 1 https://github.com/theos/theos.git "$THEOS"
           fi
+          if [ -x "$THEOS/bin/update-theos" ] && { [ ! -d "$THEOS/vendor/include" ] || [ ! -x "$THEOS/bin/dm.pl" ]; }; then
+            echo "==> provision theos vendor"
+            ( cd "$THEOS" && ./bin/update-theos ) || true
+          fi
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           VER="$(xcrun --sdk iphoneos --show-sdk-version)"
           echo "SDK=$SDK ($VER)"
