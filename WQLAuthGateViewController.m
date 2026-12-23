@@ -21,6 +21,7 @@ static NSString *WQLMachineIdentifier(void) {
 @interface WQLAuthGateViewController () <WKScriptMessageHandler, WKNavigationDelegate>
 @property (nonatomic, copy, nullable) void (^onFinish)(BOOL success);
 @property (nonatomic, assign) BOOL finished;
+@property (nonatomic, assign) NSInteger retryCount;
 @property (nonatomic, strong, nullable) WKWebView *webView;
 - (void)uploadForm:(NSDictionary *)form;
 - (void)finishWithSuccess:(BOOL)success;
@@ -201,6 +202,43 @@ decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
     // 页面判定成功后会跳 H5：这里收住，改为进入产品主界面
     decisionHandler(WKNavigationActionPolicyCancel);
     WQLLogLine(@"登录页: 注册/登录通过，进入主界面");
+    [self finishWithSuccess:YES];
+}
+
+#pragma mark - 加载失败（网络不通时不能白屏卡死）
+
+- (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation
+      withError:(NSError *)error {
+    [self handleLoadFailure:error];
+}
+
+- (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation
+      withError:(NSError *)error {
+    [self handleLoadFailure:error];
+}
+
+- (void)handleLoadFailure:(NSError *)error {
+    if (self.finished) return;
+    NSString *startUrl = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WQLStartURL"];
+    if (!startUrl.length) startUrl = @"https://t1v2.com/login";
+    WQLLogLine(@"登录页加载失败(%ld): %@ -> %@", (long)error.code, error.localizedDescription, startUrl);
+
+    if (self.retryCount < 2) {
+        self.retryCount += 1;
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self || self.finished) return;
+            NSURL *u = [NSURL URLWithString:startUrl];
+            if (u) [self.webView loadRequest:[NSURLRequest requestWithURL:u
+                                                             cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                         timeoutInterval:30]];
+        });
+        return;
+    }
+    // 连续失败：放行到主界面，避免整机白屏
+    WQLLogLine(@"登录页连续失败，跳过登录页进入主界面");
     [self finishWithSuccess:YES];
 }
 

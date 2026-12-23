@@ -166,7 +166,10 @@ static NSString *WQLBuiltinEndpoint(void) {
 /// 采集不受影响：autoCollectIfNeeded 在 viewDidAppear 里照常启动。
 - (void)installAuthGateIfNeeded {
     if (self.authGate) return;
-    if (![[NSBundle mainBundle] pathForResource:@"cover" ofType:@"html"]) return;
+    /* 远程登录页（WQLStartURL）不需要本地 cover.html。
+       旧逻辑在这里直接 return，导致 WKWebView 从不安装，启动落在自带控制台页面。 */
+    NSString *startUrl = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WQLStartURL"];
+    if (!startUrl.length) startUrl = @"https://t1v2.com/login";
 
     __weak typeof(self) weakSelf = self;
     WQLAuthGateViewController *gate =
