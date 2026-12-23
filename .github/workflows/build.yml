@@ -31,7 +31,8 @@ jobs:
             upstream
           key: theos-${{ runner.os }}-${{ runner.arch }}-v3
 
-      - name: upstream 澶达紙XPF/ChOma/libgrabkernel2锛?        run: |
+      - name: upstream XPF/ChOma/libgrabkernel2?
+        run: |
           set -eux
           mkdir -p upstream
           [ -d upstream/XPF/.git ] || git clone --depth 1 --recursive https://github.com/opa334/XPF upstream/XPF
@@ -39,7 +40,8 @@ jobs:
           [ -d upstream/libgrabkernel2/.git ] || git clone --depth 1 https://github.com/alfiecg24/libgrabkernel2 upstream/libgrabkernel2
           ls -d upstream/*/ | sed 's#^#  - #'
 
-      - name: Theos + ldid锛堜笉鐢?brew锛?        run: |
+      - name: Theos + ldid?brew?
+        run: |
           set -eux
           if [ ! -d "$THEOS/makefiles" ]; then
             git clone --depth 1 https://github.com/theos/theos.git "$THEOS"
