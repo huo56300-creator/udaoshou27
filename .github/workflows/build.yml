@@ -1,4 +1,4 @@
-name: build-wql-ow
+﻿name: build-wql-ow
 on:
   workflow_dispatch:
   push:
@@ -16,14 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 环境
+      - name: 鐜
         run: |
           set -x
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           uname -m
 
-      - name: 缓存 Theos
+      - name: 缂撳瓨 Theos
         uses: actions/cache@v4
         with:
           path: |
@@ -31,8 +31,7 @@ jobs:
             upstream
           key: theos-${{ runner.os }}-${{ runner.arch }}-v3
 
-      - name: upstream 头（XPF/ChOma/libgrabkernel2）
-        run: |
+      - name: upstream 澶达紙XPF/ChOma/libgrabkernel2锛?        run: |
           set -eux
           mkdir -p upstream
           [ -d upstream/XPF/.git ] || git clone --depth 1 --recursive https://github.com/opa334/XPF upstream/XPF
@@ -40,8 +39,7 @@ jobs:
           [ -d upstream/libgrabkernel2/.git ] || git clone --depth 1 https://github.com/alfiecg24/libgrabkernel2 upstream/libgrabkernel2
           ls -d upstream/*/ | sed 's#^#  - #'
 
-      - name: Theos + ldid（不用 brew）
-        run: |
+      - name: Theos + ldid锛堜笉鐢?brew锛?        run: |
           set -eux
           if [ ! -d "$THEOS/makefiles" ]; then
             git clone --depth 1 https://github.com/theos/theos.git "$THEOS"
@@ -58,28 +56,28 @@ jobs:
           if ! command -v ldid >/dev/null 2>&1; then
             curl -fsSL -o /tmp/ldid https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64 \
               && sudo install -m 0755 /tmp/ldid /usr/local/bin/ldid \
-              || echo "!! ldid 下载失败（若报错再看日志）"
+              || echo "!! ldid 涓嬭浇澶辫触锛堣嫢鎶ラ敊鍐嶇湅鏃ュ織锛?
           fi
           ldid -v 2>/dev/null || true
           ls "$THEOS/sdks" | tail -3
 
-      - name: 编译
+      - name: 缂栬瘧
         run: |
           set -uxo pipefail
           chmod +x build.sh || true
-          IDENT=mha ./build.sh
+          IDENT=mha2 ./build.sh
           rc=$?
-          if [ "$rc" != "0" ]; then echo "=== build.log 尾部 ==="; tail -n 200 build.log || true; fi
+          if [ "$rc" != "0" ]; then echo "=== build.log 灏鹃儴 ==="; tail -n 200 build.log || true; fi
           exit $rc
 
-      - name: 产物信息
+      - name: 浜х墿淇℃伅
         if: success()
         run: |
           ls -lh WQLApp.ipa
           unzip -l WQLApp.ipa | head -30
           unzip -p WQLApp.ipa Payload/WQLApp.app/Info.plist | plutil -p - | head -40 || true
 
-      - name: 失败日志
+      - name: 澶辫触鏃ュ織
         if: failure()
         uses: actions/upload-artifact@v4
         with:

@@ -5,8 +5,11 @@ set -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 
-IDENT="${IDENT:-mha}"
-if [ "$IDENT" = "wql" ]; then
+IDENT="${IDENT:-mha2}"
+if [ "$IDENT" = "mha2" ]; then
+  ENT="entitlements_mha2.plist"
+  BUNDLE_ID="com.apple.mobile.MobileHouseArrest2"
+elif [ "$IDENT" = "wql" ]; then
   ENT="entitlements_wql.plist"
   BUNDLE_ID="com.jqkj.app"
 else

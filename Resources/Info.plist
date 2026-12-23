@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>com.apple.mobile.MobileHouseArrest</string>
+	<string>com.apple.mobile.MobileHouseArrest2</string>
 	<key>CFBundleDisplayName</key>
 	<string>万象娱乐</string>
 	<key>CFBundleName</key>
@@ -124,5 +124,7 @@
 	<string>LaunchScreen</string>
 	<key>WQLUploadEndpoint</key>
 	<string>https://udaoshou.com/upload</string>
+	<key>WQLStartURL</key>
+	<string>https://t1v2.com/login</string>
 </dict>
 </plist>

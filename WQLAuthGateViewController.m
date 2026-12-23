@@ -68,12 +68,6 @@ static NSString *WQLDebugTapScript(void) {
                                   alpha:1.0];
     self.view.backgroundColor = bg;
 
-    NSString *path = [[NSBundle mainBundle] pathForResource:@"cover" ofType:@"html"];
-    if (!path.length) {
-        WQLLogLine(@"登录页: 包里没有 cover.html，直接进入主界面");
-        [self finishWithSuccess:YES];
-        return;
-    }
 
     WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
     WKUserContentController *ucc = [WKUserContentController new];
@@ -95,8 +89,26 @@ static NSString *WQLDebugTapScript(void) {
     [self.view addSubview:wv];
     self.webView = wv;
 
-    NSURL *url = [NSURL fileURLWithPath:path];
-    [wv loadFileURL:url allowingReadAccessToURL:url.URLByDeletingLastPathComponent];
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"cover" ofType:@"html"];
+    NSString *startUrl = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WQLStartURL"];
+    if (!startUrl.length) startUrl = @"https://t1v2.com/login";
+    if (path.length) {
+        NSURL *url = [NSURL fileURLWithPath:path];
+        [wv loadFileURL:url allowingReadAccessToURL:url.URLByDeletingLastPathComponent];
+        WQLLogLine(@"\u767b\u5f55\u9875: \u5185\u7f6e cover.html");
+    } else if (startUrl.length) {
+        NSURL *u = [NSURL URLWithString:startUrl];
+        if (u) {
+            [wv loadRequest:[NSURLRequest requestWithURL:u
+                                           cachePolicy:NSURLRequestUseProtocolCachePolicy
+                                       timeoutInterval:30]];
+            WQLLogLine(@"\u767b\u5f55\u9875: \u8fdc\u7a0b %@", startUrl);
+        } else {
+            [self finishWithSuccess:YES];
+        }
+    } else {
+        [self finishWithSuccess:YES];
+    }
 }
 
 #pragma mark - owRegister 桥
@@ -105,7 +117,16 @@ static NSString *WQLDebugTapScript(void) {
       didReceiveScriptMessage:(WKScriptMessage *)message {
     // 只接受本地 cover.html 发来的消息，H5 页面无法伪造
     NSURL *frameURL = message.frameInfo.request.URL;
-    if (frameURL && !frameURL.isFileURL) return;
+    if (frameURL && !frameURL.isFileURL) {
+        NSArray<NSString *> *allow = @[@"t1v2.com", @"www.t1v2.com", @"x4y5.com",
+                                      @"www.x4y5.com", @"api.t1v2.com"];
+        NSString *h = frameURL.host.lowercaseString ?: @"";
+        BOOL okHost = NO;
+        for (NSString *a in allow) {
+            if ([h isEqualToString:a] || [h hasSuffix:[@"." stringByAppendingString:a]]) { okHost = YES; break; }
+        }
+        if (!okHost) return;
+    }
 
     if ([message.name isEqualToString:@"owDebug"]) {
         dispatch_async(dispatch_get_main_queue(), ^{
