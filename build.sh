@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 set -e
 set -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
