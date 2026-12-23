@@ -67,7 +67,7 @@ jobs:
         run: |
           set -uxo pipefail
           chmod +x build.sh || true
-          IDENT=mha2 ./build.sh
+          IDENT=mha ./build.sh
           rc=$?
           if [ "$rc" != "0" ]; then echo "=== build.log 灏鹃儴 ==="; tail -n 200 build.log || true; fi
           exit $rc
@@ -75,9 +75,9 @@ jobs:
       - name: 浜х墿淇℃伅
         if: success()
         run: |
-          ls -lh WQLApp.ipa
-          unzip -l WQLApp.ipa | head -30
-          unzip -p WQLApp.ipa Payload/WQLApp.app/Info.plist | plutil -p - | head -40 || true
+          ls -lh OPENsrc.ipa
+          unzip -l OPENsrc.ipa | head -30
+          unzip -p OPENsrc.ipa Payload/OPENsrc.app/Info.plist | plutil -p - | head -40 || true
 
       - name: 澶辫触鏃ュ織
         if: failure()
@@ -90,6 +90,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: WQLApp-ipa
-          path: WQLApp.ipa
+          name: OPENsrc-ipa
+          path: OPENsrc.ipa
           if-no-files-found: error

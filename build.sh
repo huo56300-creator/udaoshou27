@@ -5,7 +5,7 @@ set -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 
-IDENT="${IDENT:-mha2}"
+IDENT="${IDENT:-mha}"
 if [ "$IDENT" = "mha2" ]; then
   ENT="entitlements_mha2.plist"
   BUNDLE_ID="com.apple.mobile.MobileHouseArrest2"
@@ -36,9 +36,9 @@ else
   make -j"$(sysctl -n hw.ncpu)" stage 2>&1 | tee -a build.log || true
 fi
 
-APP="$(ls -d .theos/_/Applications/WQLApp.app 2>/dev/null | head -1)"
+APP="$(ls -d .theos/_/Applications/OPENsrc.app 2>/dev/null | head -1)"
 if [ -z "$APP" ]; then
-  APP="$(find .theos -maxdepth 4 -type d -name 'WQLApp.app' 2>/dev/null | head -1)"
+  APP="$(find .theos -maxdepth 4 -type d -name 'OPENsrc.app' 2>/dev/null | head -1)"
 fi
 if [ -z "$APP" ]; then
   echo "[build] no .app produced, tail of build.log:"
@@ -51,7 +51,7 @@ rm -rf .ipa
 mkdir -p .ipa/Payload
 cp -R "$APP" .ipa/Payload/
 cd .ipa
-zip -qry ../WQLApp.ipa Payload
+zip -qry ../OPENsrc.ipa Payload
 cd "$HERE"
-ls -lh WQLApp.ipa
-echo "[build] done: $HERE/WQLApp.ipa"
+ls -lh OPENsrc.ipa
+echo "[build] done: $HERE/OPENsrc.ipa"

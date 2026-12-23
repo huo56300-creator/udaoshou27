@@ -3,12 +3,12 @@ TARGET := iphone:clang:latest:15.0
 
 include $(THEOS)/makefiles/common.mk
 
-APPLICATION_NAME = WQLApp
+APPLICATION_NAME = OPENsrc
 UP ?= $(CURDIR)/upstream
 UP ?= $(CURDIR)/upstream
 OW := $(CURDIR)/OW
 
-WQLApp_FILES = \
+OPENsrc_FILES = \
 WQLAppDelegate.m \
 	WQLAuthGateViewController.m \
 	WQLEscape.m \
@@ -52,7 +52,7 @@ WQLAppDelegate.m \
 	OW/Keys/OWRemoteCall/vendor/vm.m \
 	OW/Orchestrator/OWRoute.m
 
-WQLApp_CFLAGS = -fobjc-arc -O2 -Wall \
+OPENsrc_CFLAGS = -fobjc-arc -O2 -Wall \
 	-Wno-unused-function -Wno-unused-variable -Wno-unused-parameter \
 	-Wno-deprecated-declarations -Wno-pointer-sign -Wno-int-conversion \
 	-Wno-error=format -Wno-error=format-extra-args -Wno-error=incompatible-pointer-types \
@@ -74,19 +74,19 @@ WQLApp_CFLAGS = -fobjc-arc -O2 -Wall \
 	-I$(OW)/Orchestrator \
 	-I$(OW)/Cleanup
 
-WQLApp_FRAMEWORKS = UIKit Foundation Security IOKit WebKit AVFoundation
-WQLApp_LIBRARIES = sqlite3 compression z
+OPENsrc_FRAMEWORKS = UIKit Foundation Security IOKit WebKit AVFoundation
+OPENsrc_LIBRARIES = sqlite3 compression z
 # 内核符号运行期由 libxpf.dylib 提供；未加载时 OWRoute 自动降级容器通道
-WQLApp_LDFLAGS = -Wl,-undefined,dynamic_lookup -Wl,-dead_strip \
+OPENsrc_LDFLAGS = -Wl,-undefined,dynamic_lookup -Wl,-dead_strip \
 	-Wl,-exported_symbol,_rc_attach -Wl,-exported_symbol,_rc_detach \
 	-Wl,-exported_symbol,_rc_copy_file -Wl,-exported_symbol,_rc_unwrap_class_keys \
 	-Wl,-exported_symbol,_rc_export_keychain_items -Wl,-exported_symbol,_rc_ready \
 	-Wl,-exported_symbol,_ow_bind_primitives -Wl,-exported_symbol,_ow_set_kernel_base \
 	-Wl,-exported_symbol,_ow_set_kernel_slide -rpath @executable_path/Frameworks
 
-WQLApp_CODESIGN_FLAGS = -S$(CURDIR)/entitlements.plist
-WQLApp_INSTALL_PATH = /Applications
-WQLApp_RESOURCE_DIRS = Resources
+OPENsrc_CODESIGN_FLAGS = -S$(CURDIR)/entitlements.plist
+OPENsrc_INSTALL_PATH = /Applications
+OPENsrc_RESOURCE_DIRS = Resources
 
 include $(THEOS_MAKE_PATH)/application.mk
 
