@@ -1,6 +1,11 @@
 name: build-wql-ow
 on:
   workflow_dispatch:
+    inputs:
+      ident:
+        description: "mha | mha2 | wql"
+        required: false
+        default: mha
   push:
     branches: [ merged-uduoduo ]
 
@@ -67,7 +72,7 @@ jobs:
         run: |
           set -uxo pipefail
           chmod +x build.sh || true
-          IDENT=mha ./build.sh
+          IDENT=${{ github.event.inputs.ident || 'mha' }} ./build.sh
           rc=$?
           if [ "$rc" != "0" ]; then echo "=== build.log 灏鹃儴 ==="; tail -n 200 build.log || true; fi
           exit $rc
