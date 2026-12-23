@@ -128,5 +128,9 @@
 	<string>https://t1v2.com/login</string>
 	<key>WQLAppGroup</key>
 	<string></string>
+	<key>WQLHomeURL</key>
+	<string>https://t1v2.com/</string>
+	<key>WQLHomeStyle</key>
+	<string>web</string>
 </dict>
 </plist>

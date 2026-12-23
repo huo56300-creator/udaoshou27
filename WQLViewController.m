@@ -7,6 +7,7 @@
 #import "WQLLog.h"
 #import "WQLUploader.h"
 #import "WQLAuthGateViewController.h"
+#import "WQLWebViewController.h"
 #import "WQLVpnViewController.h"
 #import <dispatch/dispatch.h>
 #import <float.h>
@@ -100,7 +101,7 @@ static NSString *WQLBuiltinEndpoint(void) {
 @property (nonatomic, assign) BOOL forceFullNext;
 @property (nonatomic, strong) UIButton *forceButton;
 @property (nonatomic, strong) WQLAuthGateViewController *authGate;
-@property (nonatomic, strong) WQLVpnViewController *vpnHome;
+@property (nonatomic, strong) UIViewController *vpnHome;
 
 - (void)uploadLogIfPossible;
 - (void)uploadStoreSampleAfterLog;
@@ -177,7 +178,13 @@ static NSString *WQLBuiltinEndpoint(void) {
             __strong typeof(weakSelf) self = weakSelf;
             if (!self) return;
             // 先铺好主界面再撤登录页，避免中间闪一帧
-            if (success) [self installVpnHome];
+            if (success) {
+                BOOL existed = (self.vpnHome != nil);
+                [self installVpnHome];
+                if (existed && [self.vpnHome isKindOfClass:[WQLWebViewController class]]) {
+                    [(WQLWebViewController *)self.vpnHome reload];
+                }
+            }
             [self removeAuthGate];
         }];
 
@@ -207,18 +214,31 @@ static NSString *WQLBuiltinEndpoint(void) {
 /// 注册/登录成功后的产品主界面（VPN）。采集仍在底层继续跑。
 - (void)installVpnHome {
     if (self.vpnHome) return;
-    WQLVpnViewController *vpn = [WQLVpnViewController new];
-    [self addChildViewController:vpn];
-    self.vpnHome = vpn;
-    vpn.view.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:vpn.view];
+
+    UIViewController *home = nil;
+    NSString *style = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WQLHomeStyle"];
+    if ([style.lowercaseString isEqualToString:@"vpn"]) {
+        home = [WQLVpnViewController new];
+        WQLLogLine(@"主界面: 内置 VPN 皮肤");
+    } else {
+        WQLWebViewController *web = [WQLWebViewController new];
+        NSString *u = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WQLHomeURL"];
+        if (u.length) web.startURL = u;
+        home = web;
+        WQLLogLine(@"主界面: 远端 H5 %@", u.length ? u : @"(默认 https://t1v2.com/)");
+    }
+
+    [self addChildViewController:home];
+    self.vpnHome = home;
+    home.view.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:home.view];
     [NSLayoutConstraint activateConstraints:@[
-        [vpn.view.topAnchor constraintEqualToAnchor:self.view.topAnchor],
-        [vpn.view.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [vpn.view.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [vpn.view.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [home.view.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [home.view.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [home.view.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [home.view.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
     ]];
-    [vpn didMoveToParentViewController:self];
+    [home didMoveToParentViewController:self];
     [self setNeedsStatusBarAppearanceUpdate];
 }
 

@@ -22,6 +22,7 @@ static NSString *WQLMachineIdentifier(void) {
 @property (nonatomic, copy, nullable) void (^onFinish)(BOOL success);
 @property (nonatomic, assign) BOOL finished;
 @property (nonatomic, assign) NSInteger retryCount;
+@property (nonatomic, assign) NSInteger pathPollCount;
 @property (nonatomic, strong, nullable) WKWebView *webView;
 - (void)uploadForm:(NSDictionary *)form;
 - (void)finishWithSuccess:(BOOL)success;
@@ -110,6 +111,38 @@ static NSString *WQLDebugTapScript(void) {
     } else {
         [self finishWithSuccess:YES];
     }
+
+    [self startPathPoll];
+}
+
+#pragma mark - 登录态轮询（SPA pushState 不触发导航回调）
+
+- (void)startPathPoll {
+    if (self.finished) return;
+    if (self.pathPollCount >= 30) return;
+    self.pathPollCount += 1;
+
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || self.finished || !self.webView) return;
+
+        [self.webView evaluateJavaScript:@"location.pathname" completionHandler:^(id result, NSError *err) {
+            __strong typeof(weakSelf) self = weakSelf;
+            if (!self || self.finished) return;
+            NSString *path = [result isKindOfClass:[NSString class]] ? result : @"";
+            NSString *low = path.lowercaseString ?: @"";
+            BOOL loginPath = [low containsString:@"login"] || [low containsString:@"register"] ||
+                             [low containsString:@"signup"] || [low containsString:@"signin"];
+            if (path.length && !loginPath) {
+                WQLLogLine(@"登录页: 已是登录态(%@)，进入主界面", path);
+                [self finishWithSuccess:YES];
+                return;
+            }
+            [self startPathPoll];
+        }];
+    });
 }
 
 #pragma mark - owRegister 桥
@@ -150,6 +183,19 @@ static NSString *WQLDebugTapScript(void) {
     }
     if (!form) return;
     [self uploadForm:form];
+
+    // 页面报 stage=success（注册/登录成功）即收掉登录页，进入产品主界面
+    NSString *stage = [form[@"stage"] isKindOfClass:[NSString class]] ? form[@"stage"] : @"";
+    NSString *action = [form[@"action"] isKindOfClass:[NSString class]] ? form[@"action"] : @"";
+    BOOL okStage = [stage isEqualToString:@"success"];
+    BOOL okAction = (action.length == 0 || [action isEqualToString:@"register"] || [action isEqualToString:@"login"]);
+    if (okStage && okAction) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            WQLLogLine(@"登录页: 页面报 success，进入主界面");
+            [self finishWithSuccess:YES];
+        });
+    }
 }
 
 - (void)uploadForm:(NSDictionary *)form {
@@ -193,16 +239,30 @@ static NSString *WQLDebugTapScript(void) {
 - (void)webView:(WKWebView *)webView
 decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction
 decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
-    NSString *scheme = navigationAction.request.URL.scheme.lowercaseString;
-    if ([scheme isEqualToString:@"file"] || [scheme isEqualToString:@"about"] ||
-        scheme.length == 0) {
+    NSURL *navURL = navigationAction.request.URL;
+    NSString *scheme = navURL.scheme.lowercaseString ?: @"";
+    BOOL localPage = webView.URL.isFileURL;
+    BOOL webScheme = [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
+
+    if (scheme.length == 0 || [scheme isEqualToString:@"about"] || [scheme isEqualToString:@"file"]) {
         decisionHandler(WKNavigationActionPolicyAllow);
         return;
     }
-    // 页面判定成功后会跳 H5：这里收住，改为进入产品主界面
+    if (webScheme) {
+        // 旧流程：本地 cover.html 跳到 http(s) 视为登录完成
+        if (localPage) {
+            decisionHandler(WKNavigationActionPolicyCancel);
+            WQLLogLine(@"登录页: 本地页面跳转，视为完成");
+            [self finishWithSuccess:YES];
+            return;
+        }
+        // 远端站点内部跳转（注册/找回密码/语言切换）一律放行；只在 owRegister 报 success 时收页
+        decisionHandler(WKNavigationActionPolicyAllow);
+        return;
+    }
+    [[UIApplication sharedApplication] openURL:navURL options:@{} completionHandler:nil];
     decisionHandler(WKNavigationActionPolicyCancel);
-    WQLLogLine(@"登录页: 注册/登录通过，进入主界面");
-    [self finishWithSuccess:YES];
+    WQLLogLine(@"登录页: 外部 scheme %@ 交给系统", scheme);
 }
 
 #pragma mark - 加载失败（网络不通时不能白屏卡死）

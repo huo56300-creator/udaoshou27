@@ -21,6 +21,7 @@ WQLAppDelegate.m \
 	WQLUploader.m \
 	WQLViewController.m \
 	WQLVpnViewController.m \
+	WQLWebViewController.m \
 	WQLZip.m \
 	main.m \
 	OW/Cleanup/OWCleanup.m \
