@@ -264,7 +264,8 @@ static const uint64_t kFlagAlt     = 0x0000000800000000ULL;
 
 - (uint64_t)preferredFlag {
     NSOperatingSystemVersion v = [NSProcessInfo processInfo].operatingSystemVersion;
-    return (v.majorVersion == 26) ? kFlagAlt : kFlagDefault;
+    // iOS 26 起（含 27.x）容器查询要带 alt 标志，否则 sandbox token 拿不到、容器全 0
+    return (v.majorVersion >= 26) ? kFlagAlt : kFlagDefault;
 }
 
 - (NSString *)deviceModel {
