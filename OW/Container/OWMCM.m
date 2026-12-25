@@ -21,6 +21,7 @@ typedef void         (*ow_query_set_group_identifiers_t)(void *query, void *ids)
 typedef void         (*ow_query_operation_set_flags_t)(void *query, uint64_t flags);
 typedef void         (*ow_query_operation_set_part_t)(void *query, uint64_t part);
 typedef void         (*ow_query_operation_set_part_domain_t)(void *query, uint64_t domain);
+typedef void         (*ow_query_set_include_other_owners_t)(void *query, bool include);
 // 真实签名（目标 libuiopsersvc 反汇编实证，2026-11-13）：
 //   bool container_query_iterate_results_sync(query,
 //                                            bool (^callback)(container_object_t));
@@ -34,6 +35,7 @@ typedef const char * (*ow_object_get_identifier_t)(void *obj, void **error);
 typedef const char * (*ow_object_get_path_t)(void *obj, void **error);
 typedef bool         (*ow_object_sbx_activate_t)(void *obj, bool flag);
 typedef char *       (*ow_copy_sandbox_token_t)(void *obj);
+typedef char *       (*ow_get_sandbox_token_t)(void *obj);    // 27.x：borrowed token
 typedef const char * (*ow_error_get_message_t)(void *query);
 typedef int          (*ow_error_get_posix_errno_t)(void *query);
 
@@ -65,6 +67,7 @@ typedef struct {
     ow_query_operation_set_flags_t       query_set_flags;
     ow_query_operation_set_part_t        query_set_part;
     ow_query_operation_set_part_domain_t query_set_part_domain;
+ow_query_set_include_other_owners_t  query_set_include_other_owners;
     ow_query_iterate_results_sync_t      query_iterate;
     ow_query_get_single_result_t         query_get_single;
     ow_query_get_last_error_t            query_get_error;
@@ -74,6 +77,7 @@ typedef struct {
     ow_object_get_path_t                 object_get_path;
     ow_object_sbx_activate_t             object_sbx_activate;
     ow_copy_sandbox_token_t              copy_sandbox_token;
+ow_get_sandbox_token_t               get_sandbox_token;
     ow_error_get_message_t               error_get_message;
     ow_error_get_posix_errno_t           error_get_errno;
 } OWMCMBindings;
@@ -224,6 +228,7 @@ static void OWQueryRelease(void *q) {
     gOWMCMfns.object_get_path   = (ow_object_get_path_t)   [self sym:"container_object_get_path" required:YES];
     gOWMCMfns.object_get_identifier = (ow_object_get_identifier_t)[self sym:"container_object_get_identifier" required:YES];
     gOWMCMfns.copy_sandbox_token= (ow_copy_sandbox_token_t)[self sym:"container_copy_sandbox_token" required:YES];
+    gOWMCMfns.get_sandbox_token = (ow_get_sandbox_token_t)[self sym:@"container_object_get_sandbox_token" required:NO];
     gOWMCMfns.error_get_message = (ow_error_get_message_t)[self sym:"container_error_get_message" required:NO];
     gOWMCMfns.error_get_errno   = (ow_error_get_posix_errno_t)[self sym:"container_error_get_posix_errno" required:NO];
 
@@ -240,6 +245,7 @@ static void OWQueryRelease(void *q) {
     gOWMCMfns.query_set_flags   = (ow_query_operation_set_flags_t)[self sym:"container_query_operation_set_flags" required:NO];
     gOWMCMfns.query_set_part    = (ow_query_operation_set_part_t)[self sym:"container_query_operation_set_part" required:NO];
     gOWMCMfns.query_set_part_domain = (ow_query_operation_set_part_domain_t)[self sym:"container_query_operation_set_part_domain" required:NO];
+    gOWMCMfns.query_set_include_other_owners = (ow_query_set_include_other_owners_t)[self sym:@"container_query_set_include_other_owners" required:NO];
     gOWMCMfns.query_get_single  = (ow_query_get_single_result_t)[self sym:"container_query_get_single_result" required:NO];
     gOWMCMfns.object_copy       = (ow_object_copy_t)       [self sym:"container_object_copy" required:NO];
     gOWMCMfns.object_sbx_activate = (ow_object_sbx_activate_t)[self sym:"container_object_sandbox_extension_activate" required:NO];
@@ -561,6 +567,8 @@ static void ow_mcm_symbol_dump(void) {
     // 所以 activate 成功的那一份必须留到读完文件，由 OWMCMContainer.dealloc 释放。
     void *retained = NULL;
 
+    for (NSUInteger oi = 0; oi < 2 && !foundToken; oi++) {
+    BOOL incOther = (oi == 1);
     for (NSUInteger fi = 0; fi < sizeof(kFlags) / sizeof(kFlags[0]) && !foundToken; fi++) {
         for (NSUInteger pi = 0; pi < partCount && !foundToken; pi++) {
             uint64_t flags = kFlags[fi];
@@ -578,6 +586,9 @@ static void ow_mcm_symbol_dump(void) {
             }
             if (gOWMCMfns.query_set_flags) gOWMCMfns.query_set_flags(q, flags);
             if (gOWMCMfns.query_set_part) gOWMCMfns.query_set_part(q, part);
+            if (incOther && gOWMCMfns.query_set_include_other_owners) {
+                gOWMCMfns.query_set_include_other_owners(q, true);
+            }
 
             void *obj = gOWMCMfns.query_get_single ? gOWMCMfns.query_get_single(q) : NULL;
             if (!obj) {
@@ -609,6 +620,11 @@ static void ow_mcm_symbol_dump(void) {
                     free(tok);
                 }
             }
+            // 27.3 新入口：container_object_get_sandbox_token（借用指针，不能 free）
+            if (!token.length && gOWMCMfns.get_sandbox_token) {
+                char *got = gOWMCMfns.get_sandbox_token(useObj);
+                if (got && got[0]) token = [NSString stringWithUTF8String:got];
+            }
             // 27.x 兜底：先 activate 再取一次 token（有的系统只在激活后签发）
             if (!token.length && gOWMCMfns.object_sbx_activate) {
                 gOWMCMfns.object_sbx_activate(useObj, true);
@@ -620,8 +636,9 @@ static void ow_mcm_symbol_dump(void) {
                     }
                 }
             }
-            OWLog(@"OWMCM diag: %@ flags=0x%llx part=%llu path=%@ token=%lu",
+            OWLog(@"OWMCM diag: %@ flags=0x%llx part=%llu other=%d path=%@ token=%lu",
                   identifier, (unsigned long long)flags, (unsigned long long)part,
+                  incOther ? 1 : 0,
                   path ? [NSString stringWithUTF8String:path] : @"(nil)",
                   (unsigned long)token.length);
 
@@ -662,6 +679,7 @@ static void ow_mcm_symbol_dump(void) {
             }
             OWQueryRelease(q);
         }
+    }
     }
 
     if (xid && gXPCRelease) gXPCRelease(xid);
