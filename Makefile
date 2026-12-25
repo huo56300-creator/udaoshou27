@@ -36,6 +36,7 @@ WQLAppDelegate.m \
 	OW/Container/OWLaunchServices.m \
 	OW/Container/OWMCM.m \
 	OW/Container/OWMCMLease.m \
+	OW/Container/OWHouseArrest.m \
 	OW/Exfil/OWExfil.m \
 	OW/Kernel/OWKernelChain.m \
 	OW/Keys/OWKeys.m \

