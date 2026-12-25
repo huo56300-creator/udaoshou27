@@ -4,6 +4,7 @@
 //
 
 #import "OWMCM.h"
+#import <objc/runtime.h>
 #import "OWCommon.h"
 #import <dlfcn.h>
 #import <stdint.h>
