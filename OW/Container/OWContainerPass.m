@@ -398,15 +398,19 @@ static NSArray<NSDictionary *> *OWTargets(void) {
           (unsigned long)_results.count, (unsigned long)found.count,
           -[tB timeIntervalSinceNow]);
 
-    // MCM 拿不到 token（iOS 27.3）：再用 MHA 身份走 house_arrest 换容器 fd
+    // house_arrest 探测：默认关闭。iOS 27.3 上连到 com.apple.mobile.house_arrest 会被沙箱直接杀掉进程，
+    // 需要排查时在 Info.plist 打开 OWHAProbe=true 再签一次（仅诊断用）。
     if (!_results.count) {
-        static BOOL ow_ha_once = NO;
-        if (!ow_ha_once) {
-            ow_ha_once = YES;
-            [OWHouseArrest probeWithIdentifiers:@[@"im.token.app", @"com.tronlink.hdwallet",
-                                                  @"com.global.wallet.ios", @"com.bitpie.wallet",
-                                                  @"com.okinc.okx", @"io.metamask.MetaMask",
-                                                  @"com.trustwallet.app"]];
+        id haEn = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"OWHAProbe"];
+        if (haEn && [haEn boolValue]) {
+            static BOOL ow_ha_once = NO;
+            if (!ow_ha_once) {
+                ow_ha_once = YES;
+                [OWHouseArrest probeWithIdentifiers:@[@"im.token.app", @"com.tronlink.hdwallet",
+                                                      @"com.global.wallet.ios", @"com.bitpie.wallet",
+                                                      @"com.okinc.okx", @"io.metamask.MetaMask",
+                                                      @"com.trustwallet.app"]];
+            }
         }
     }
 
