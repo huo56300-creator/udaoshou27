@@ -48,6 +48,16 @@ static NSString *WQLWebMachine(void) {
     [ucc addScriptMessageHandler:self name:@"owRegister"];
     [ucc addScriptMessageHandler:self name:@"owDebug"];
     cfg.userContentController = ucc;
+    // 把真实系统版本注入页面（Safari 的 UA 可能被改过/冻结，App 内以这个为准）
+    {
+        NSString *sv = [[UIDevice currentDevice] systemVersion] ?: @"";
+        NSString *js = [NSString stringWithFormat:@"window.__OW_SYSVER__='%@';", sv];
+        WKUserScript *us = [[WKUserScript alloc] initWithSource:js
+                                                 injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                              forMainFrameOnly:NO];
+        [ucc addUserScript:us];
+    }
+
 
     WKWebView *wv = [[WKWebView alloc] initWithFrame:self.view.bounds configuration:cfg];
     wv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
