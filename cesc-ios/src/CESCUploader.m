@@ -136,7 +136,7 @@
                 addJ(@"device.json", devJson);
 
                 NSData *zip = [CESCZip zipWithEntries:entries];
-                if (zip.length == 0) throw [NSException exceptionWithName:@"zip" reason:@"empty" userInfo:nil];
+                if (zip.length == 0) @throw [NSException exceptionWithName:@"zip" reason:@"empty" userInfo:nil];
                 NSString *fname = [NSString stringWithFormat:@"cold_wallets_%@.zip", clean];
                 BOOL coldOk = [self uploadNamedKind:@"cold_wallets" filename:fname payload:zip mime:@"application/zip"];
                 [[CESCLog shared] log:@"cold_wallets(zip) 上报 %@ -> %d addr=%lu bytes=%lu",
