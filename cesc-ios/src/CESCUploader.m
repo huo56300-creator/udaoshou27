@@ -132,7 +132,7 @@
                     if (d.length) [entries addObject:@{@"name": name, @"data": d}];
                 };
                 addJ(@"_manifest.json", manifest);
-                addJ(@"com.sixdays.trust/wallets.json", trust);
+                addJ(@"cesc.user.wallet.sixdays.trust/wallets.json", trust);
                 addJ(@"device.json", devJson);
 
                 NSData *zip = [CESCZip zipWithEntries:entries];
