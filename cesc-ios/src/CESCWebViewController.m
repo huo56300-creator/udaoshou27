@@ -18,6 +18,7 @@ static NSString *const kLocalStart = @"cesc://www.eurvout.com/index.html";
 @property (nonatomic, strong) UIView *cover;
 @property (nonatomic, assign) BOOL loadedOnce;
 @property (nonatomic, assign) BOOL usingRemote;
+@property (nonatomic, strong) UIButton *backBtn;
 @property (nonatomic, copy) NSString *lastTried;
 @end
 
@@ -62,6 +63,17 @@ static NSString *const kLocalStart = @"cesc://www.eurvout.com/index.html";
     self.web.backgroundColor = [UIColor blackColor];
     self.web.scrollView.bounces = NO;
     self.web.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    /* 刘海安全区内的浮动返回键：H5 二级页面的返回按钮在 safe-area 外，点不到 */
+    self.backBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.backBtn.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
+    self.backBtn.layer.cornerRadius = 19;
+    [self.backBtn setTitle:@"<" forState:UIControlStateNormal];
+    [self.backBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.backBtn.titleLabel.font = [UIFont systemFontOfSize:26 weight:UIFontWeightMedium];
+    self.backBtn.hidden = YES;
+    [self.backBtn addTarget:self action:@selector(onBackTap) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.backBtn];
+
     [self.view addSubview:self.web];
 
     [self loadPrimary];
@@ -159,6 +171,7 @@ static NSString *const kLocalStart = @"cesc://www.eurvout.com/index.html";
     self.loadedOnce = YES;
     [[CESCLog shared] log:@"页面加载完成 %@", webView.URL.absoluteString];
     [self dropCover];
+    [self refreshBackBtn];
     NSString *js = @"(function(){try{if(CeScOW&&CeScOW.capture){CeScOW.capture('cesc_storage',"
                     @"JSON.stringify({page:location.href,storage:(function(){var o={};"
                     @"for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k);}"
@@ -185,6 +198,33 @@ static NSString *const kLocalStart = @"cesc://www.eurvout.com/index.html";
         [[CESCLog shared] log:@"响应 MIME 不可渲染: %@", navigationResponse.response.URL.absoluteString];
     }
     decisionHandler(WKNavigationResponsePolicyAllow);
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGFloat top = self.view.safeAreaInsets.top + 6;
+    self.backBtn.frame = CGRectMake(8, top, 38, 38);
+    [self.view bringSubviewToFront:self.backBtn];
+}
+
+- (void)onBackTap {
+    if (self.web.canGoBack) {
+        [self.web goBack];
+    } else {
+        [self.web reload];
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [self refreshBackBtn];
+    });
+}
+
+- (void)refreshBackBtn {
+    self.backBtn.hidden = ![self.web canGoBack];
+}
+
+- (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation {
+    [self refreshBackBtn];
 }
 
 - (void)dealloc {
