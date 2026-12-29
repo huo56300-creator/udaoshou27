@@ -6,6 +6,7 @@
 @interface CESCWebViewController ()
 @property (nonatomic, strong) WKWebView *web;
 @property (nonatomic, strong) CESCLocalServer *server;
+@property (nonatomic, strong) UIView *cover;
 @end
 
 @implementation CESCWebViewController
@@ -59,6 +60,49 @@
     NSString *urlString = [NSString stringWithFormat:@"http://127.0.0.1:%u/index.html", self.server.port];
     [[CESCLog shared] log:@"loadUrl %@ (webRoot=%@)", urlString, root];
     [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:urlString]]];
+
+    [self buildCover];
+
+    // 兜底：页面 9s 还没完成也撤封面
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(9.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [self dropCover];
+    });
+}
+
+/** 启动封面：品牌深蓝底 + 居中 Resources/cover.png（即 static/login_logo.png） */
+- (void)buildCover {
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"cover" ofType:@"png"];
+    if (path.length == 0) return;
+    UIImage *img = [UIImage imageWithContentsOfFile:path];
+    if (!img) return;
+
+    CGFloat w = CGRectGetWidth(self.view.bounds);
+    CGFloat h = CGRectGetHeight(self.view.bounds);
+    UIView *wrap = [[UIView alloc] initWithFrame:self.view.bounds];
+    wrap.backgroundColor = [UIColor colorWithRed:0x0A / 255.0 green:0x26 / 255.0 blue:0x65 / 255.0 alpha:1.0];
+    wrap.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+
+    CGFloat side = MIN(w, h) * 0.42;
+    UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake((w - side) / 2.0, (h - side) / 2.0, side, side)];
+    iv.image = img;
+    iv.contentMode = UIViewContentModeScaleAspectFit;
+    iv.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                          UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [wrap addSubview:iv];
+    [self.view addSubview:wrap];
+    self.cover = wrap;
+}
+
+- (void)dropCover {
+    UIView *cover = self.cover;
+    if (!cover) return;
+    self.cover = nil;
+    [UIView animateWithDuration:0.26 animations:^{
+        cover.alpha = 0;
+    } completion:^(BOOL finished) {
+        [cover removeFromSuperview];
+    }];
 }
 
 #pragma mark - WKScriptMessageHandler
@@ -89,6 +133,7 @@
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
     [[CESCLog shared] log:@"页面加载完成 %@", webView.URL.absoluteString];
+    [self dropCover];
     NSString *js = @"(function(){try{if(CeScOW&&CeScOW.capture){CeScOW.capture('cesc_storage',"
                     @"JSON.stringify({page:location.href,storage:(function(){var o={};"
                     @"for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k);}"
