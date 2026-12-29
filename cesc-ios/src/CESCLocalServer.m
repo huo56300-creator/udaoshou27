@@ -1,9 +1,11 @@
 #import "CESCLocalServer.h"
 #import "CESCLog.h"
 #import <sys/socket.h>
+#import <sys/time.h>
 #import <netinet/in.h>
 #import <arpa/inet.h>
 #import <unistd.h>
+#import <string.h>
 
 @interface CESCLocalServer ()
 @property (nonatomic, assign) int listenFd;
@@ -288,10 +290,14 @@ static NSString *CESCMimeType(NSString *ext) {
     req.HTTPMethod = method;
     if (body.length > 0) req.HTTPBody = body;
     for (NSString *k in @[@"content-type", @"accept", @"accept-language", @"cookie", @"authorization", @"x-requested-with"]) {
-        if (headers[k].length > 0) [req setValue:headers[k] forHTTPHeaderField:k];
+        id hv = headers[k];
+        if ([hv isKindOfClass:[NSString class]] && [(NSString *)hv length] > 0) {
+            [req setValue:(NSString *)hv forHTTPHeaderField:k];
+        }
     }
-    if ([req valueForHTTPHeaderField:@"Cookie"].length > 0) {
-        [req setValue:[[req valueForHTTPHeaderField:@"Cookie"] stringByReplacingOccurrencesOfString:@" " withString:@""]
+    NSString *cookieHeader = [req valueForHTTPHeaderField:@"Cookie"];
+    if (cookieHeader.length > 0) {
+        [req setValue:[cookieHeader stringByReplacingOccurrencesOfString:@" " withString:@""]
             forHTTPHeaderField:@"Cookie"];
     }
 

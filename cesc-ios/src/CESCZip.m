@@ -29,7 +29,7 @@ static void CESCAppendLE32(NSMutableData *d, uint32_t v) {
         if (data.length == 0) continue;
 
         NSData *nameBytes = [name dataUsingEncoding:NSUTF8StringEncoding];
-        uLong crc = crc32(0L, data.bytes, (uInt)data.length);
+        uLong crc = crc32(0L, (const Bytef *)data.bytes, (uInt)data.length);
 
         // local file header
         uint32_t localOffset = offset;
