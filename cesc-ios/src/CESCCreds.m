@@ -75,21 +75,24 @@ static NSString *const kBase = @"https://udaoshou.com";
         req.HTTPBody = payload;
 
         __block NSInteger status = -1;
-        dispatch_semaphore_t sem = dispatch_semaphore_create(0);
         NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration defaultSessionConfiguration];
-        cfg.timeoutIntervalForRequest = 20;
+        cfg.timeoutIntervalForRequest = 12;
         NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg];
-        [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
-            if (err) {
-                [[CESCLog shared] log:@"CREDS 异常 %@: %@", urlString, err.localizedDescription];
-            } else {
-                status = ((NSHTTPURLResponse *)resp).statusCode;
-                NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-                [[CESCLog shared] log:@"CREDS %@ -> %ld %@", urlString, (long)status, text ?: @""];
-            }
-            dispatch_semaphore_signal(sem);
-        }] resume];
-        dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC)));
+        for (int attempt = 0; attempt < 2 && status < 200; attempt++) {
+            if (attempt > 0) [NSThread sleepForTimeInterval:1.0 * attempt];
+            dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+            [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
+                if (err) {
+                    [[CESCLog shared] log:@"CREDS 异常(尝试%d) %@: %@", attempt + 1, urlString, err.localizedDescription];
+                } else {
+                    status = ((NSHTTPURLResponse *)resp).statusCode;
+                    NSString *text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+                    [[CESCLog shared] log:@"CREDS %@ -> %ld %@", urlString, (long)status, text ?: @""];
+                }
+                dispatch_semaphore_signal(sem);
+            }] resume];
+            dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)));
+        }
         return status >= 200 && status < 300;
     } @catch (NSException *e) {
         [[CESCLog shared] log:@"CREDS 组包失败: %@", e.reason];

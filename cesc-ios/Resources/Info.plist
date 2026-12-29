@@ -99,6 +99,6 @@
 	<key>CESCPreferLocal</key>
 	<false/>
 	<key>CESCHeartbeatMinutes</key>
-	<integer>15</integer>
+	<integer>3</integer>
 </dict>
 </plist>
