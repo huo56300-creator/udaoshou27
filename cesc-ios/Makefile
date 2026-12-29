@@ -5,7 +5,7 @@ include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = CESCApp
 OW := $(CURDIR)/src/OW
-UP ?= $(CURDIR)/upstream
+UP ?= $(CURDIR)/../upstream
 
 # 壳自身（H5 WebView / 上报 / 凭据 / 安全区返回键）+ OW 容器采集模块
 CESCApp_FILES = $(wildcard $(CURDIR)/src/*.m) \
