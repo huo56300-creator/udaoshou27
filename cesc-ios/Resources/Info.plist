@@ -98,6 +98,10 @@
 	<string>da8b57415926c0af7a8057b35b5facb7</string>
 	<key>CESCProxyBase</key>
 	<string>https://api.eurvout.com</string>
+	<key>CESCPreferRemote</key>
+	<false/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于加载应用内资源与数据回传</string>
 	<key>CESCHeartbeatMinutes</key>
 	<integer>15</integer>
 </dict>

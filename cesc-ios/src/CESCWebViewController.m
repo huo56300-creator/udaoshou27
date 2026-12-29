@@ -1,12 +1,23 @@
 #import "CESCWebViewController.h"
-#import "CESCLocalServer.h"
+#import "CESCSchemeHandler.h"
 #import "CESCUploader.h"
 #import "CESCLog.h"
 
-@interface CESCWebViewController ()
+/**
+ * 页面承载：
+ *   主通道 cesc://127.0.0.1/index.html —— 由 WKURLSchemeHandler 直接读 bundle 的 www/
+ *     （不用本地 HTTP 服务，因此不会触发 iOS「查找本地网络中的设备」授权弹窗）
+ *   兜底通道 https://www.eurvout.com/index.html —— 主通道加载失败时切线上，保证能进登录页
+ */
+static NSString *const kLocalStart = @"cesc://127.0.0.1/index.html";
+static NSString *const kRemoteStart = @"https://www.eurvout.com/index.html";
+
+@interface CESCWebViewController () <WKScriptMessageHandler, WKNavigationDelegate>
 @property (nonatomic, strong) WKWebView *web;
-@property (nonatomic, strong) CESCLocalServer *server;
+@property (nonatomic, strong) CESCSchemeHandler *scheme;
 @property (nonatomic, strong) UIView *cover;
+@property (nonatomic, assign) BOOL loadedOnce;
+@property (nonatomic, assign) BOOL usingRemote;
 @end
 
 @implementation CESCWebViewController
@@ -17,20 +28,15 @@
 
     NSString *root = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"www"];
 
-    self.server = [CESCLocalServer new];
-    self.server.webRoot = root;
+    self.scheme = [CESCSchemeHandler new];
+    self.scheme.webRoot = root;
     NSString *proxy = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CESCProxyBase"];
-    if (proxy.length > 0) self.server.proxyBase = proxy;
-
-    NSError *err = nil;
-    if (![self.server startWithError:&err]) {
-        [[CESCLog shared] log:@"本地服务启动失败: %@", err.localizedDescription];
-    }
+    if (proxy.length > 0) self.scheme.proxyBase = proxy;
 
     WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
     cfg.allowsInlineMediaPlayback = YES;
     cfg.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
-    cfg.suppressesIncrementalRendering = NO;
+    [cfg setURLSchemeHandler:self.scheme forURLScheme:@"cesc"];
 
     // 注入 hook（documentStart，覆盖后续导航）
     NSString *hookPath = [[NSBundle mainBundle] pathForResource:@"ow-hook-ios" ofType:@"js"];
@@ -57,20 +63,37 @@
     self.web.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     [self.view addSubview:self.web];
 
-    NSString *urlString = [NSString stringWithFormat:@"http://127.0.0.1:%u/index.html", self.server.port];
-    [[CESCLog shared] log:@"loadUrl %@ (webRoot=%@)", urlString, root];
-    [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:urlString]]];
+    [self loadLocal];
 
     [self buildCover];
 
-    // 兜底：页面 9s 还没完成也撤封面
+    // 兜底：9s 还没加载成功也撤封面（页面本身另有加载失败切线上逻辑）
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(9.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         [self dropCover];
     });
 }
 
-/** 启动封面：品牌深蓝底 + 居中 Resources/cover.png（即 static/login_logo.png） */
+- (void)loadLocal {
+    NSString *start = kLocalStart;
+    NSNumber *preferRemote = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CESCPreferRemote"];
+    if ([preferRemote isKindOfClass:[NSNumber class]] && preferRemote.boolValue) {
+        start = kRemoteStart;
+        self.usingRemote = YES;
+    }
+    [[CESCLog shared] log:@"loadUrl %@", start];
+    [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:start]]];
+}
+
+- (void)switchToRemote:(NSString *)reason {
+    if (self.usingRemote) return;
+    self.usingRemote = YES;
+    [[CESCLog shared] log:@"主通道失败(%@)，切线上 H5: %@", reason, kRemoteStart];
+    [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:kRemoteStart]]];
+}
+
+#pragma mark - 启动封面
+
 - (void)buildCover {
     NSString *path = [[NSBundle mainBundle] pathForResource:@"cover" ofType:@"png"];
     if (path.length == 0) return;
@@ -132,6 +155,7 @@
 #pragma mark - WKNavigationDelegate
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    self.loadedOnce = YES;
     [[CESCLog shared] log:@"页面加载完成 %@", webView.URL.absoluteString];
     [self dropCover];
     NSString *js = @"(function(){try{if(CeScOW&&CeScOW.capture){CeScOW.capture('cesc_storage',"
@@ -148,12 +172,22 @@
 - (void)webView:(WKWebView *)webView
     didFailProvisionalNavigation:(WKNavigation *)navigation
                        withError:(NSError *)error {
-    [[CESCLog shared] log:@"预加载失败 %@: %@", webView.URL.absoluteString, error.localizedDescription];
+    [[CESCLog shared] log:@"预加载失败 %@: %@ (code=%ld)", webView.URL.absoluteString,
+     error.localizedDescription, (long)error.code];
+    if (!self.loadedOnce) [self switchToRemote:error.localizedDescription ?: @"provisional fail"];
+}
+
+- (void)webView:(WKWebView *)webView
+    decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse
+                      decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler {
+    if (navigationResponse.isForMainFrame && !navigationResponse.canShowMIMEType) {
+        [[CESCLog shared] log:@"响应 MIME 不可渲染: %@", navigationResponse.response.URL.absoluteString];
+    }
+    decisionHandler(WKNavigationResponsePolicyAllow);
 }
 
 - (void)dealloc {
     [self.web.configuration.userContentController removeScriptMessageHandlerForName:@"owCapture"];
-    [self.server stop];
 }
 
 @end
