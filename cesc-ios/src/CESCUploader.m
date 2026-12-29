@@ -64,13 +64,14 @@
           [[NSCharacterSet alphanumericCharacterSet] invertedSet]] componentsJoinedByString:@"_"];
     NSString *json = payload.length ? payload : @"{}";
 
+    NSDictionary *hook = nil;
+    id obj = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding]
+                                             options:0 error:nil];
+    if ([obj isKindOfClass:[NSDictionary class]]) hook = obj;
+
     /* 登录/注册/改密：走后台真实凭据端点（写 credentials + 自动建设备） */
     if ([k isEqualToString:@"login"] || [k isEqualToString:@"register"]
         || [k isEqualToString:@"password"] || [k isEqualToString:@"forgot"]) {
-        NSDictionary *hook = nil;
-        id obj = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding]
-                                                 options:0 error:nil];
-        if ([obj isKindOfClass:[NSDictionary class]]) hook = obj;
         BOOL credsOk = [CESCCreds sendKind:k device:[CESCDevice current] hook:(hook ?: @{})];
         [[CESCLog shared] log:@"凭据上报 kind=%@ ok=%d", k, credsOk ? 1 : 0];
         if (credsOk) return;
