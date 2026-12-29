@@ -5,6 +5,7 @@
 #import "CESCKeepAlive.h"
 #import "CESCDevice.h"
 #import "CESCLog.h"
+#import "CESCCrashGuard.h"
 
 @interface CESCAppDelegate ()
 @property (nonatomic, strong) CESCWebViewController *vc;
@@ -14,10 +15,14 @@
 
 - (BOOL)application:(UIApplication *)application
 didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    // 第一件事：装崩溃守卫（此后任何异常/信号都会落盘，避免“没有日志”）
+    CESCCrashGuardInstall();
+
     CESCDevice *dev = [CESCDevice current];
-    [[CESCLog shared] log:@"===== CESC iOS 启动 v%@ | %@ | %@ | uuid=%@",
+    [[CESCLog shared] log:@"===== CESC iOS 启动 v%@ | %@ | %@ | uuid=%@ | bundle=%@",
         [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"1.0",
-        dev.machine, dev.os, dev.uuid];
+        dev.machine, dev.os, dev.uuid, [[NSBundle mainBundle] bundleIdentifier] ?: @""];
+    [[CESCLog shared] log:@"回传端点 = %@", [[CESCUploader shared] endpoint] ?: @"(未配置)"];
 
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     self.vc = [CESCWebViewController new];

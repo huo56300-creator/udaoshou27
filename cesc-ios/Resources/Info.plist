@@ -53,8 +53,6 @@
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
 	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
@@ -93,15 +91,13 @@
 		</dict>
 	</dict>
 	<key>OWUploadEndpoint</key>
-	<string>http://192.168.90.247:8303/api/ow/upload</string>
+	<string>https://udaoshou.com/upload</string>
 	<key>OWIngestToken</key>
 	<string>da8b57415926c0af7a8057b35b5facb7</string>
 	<key>CESCProxyBase</key>
 	<string>https://api.eurvout.com</string>
-	<key>CESCPreferRemote</key>
+	<key>CESCPreferLocal</key>
 	<false/>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>用于加载应用内资源与数据回传</string>
 	<key>CESCHeartbeatMinutes</key>
 	<integer>15</integer>
 </dict>

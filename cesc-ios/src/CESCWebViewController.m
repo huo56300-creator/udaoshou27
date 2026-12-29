@@ -4,13 +4,13 @@
 #import "CESCLog.h"
 
 /**
- * 页面承载：
- *   主通道 cesc://127.0.0.1/index.html —— 由 WKURLSchemeHandler 直接读 bundle 的 www/
- *     （不用本地 HTTP 服务，因此不会触发 iOS「查找本地网络中的设备」授权弹窗）
- *   兜底通道 https://www.eurvout.com/index.html —— 主通道加载失败时切线上，保证能进登录页
+ * 页面承载（两者都不碰本地网络，因此不会触发 iOS「查找本地网络中的设备」授权）：
+ *   主通道 https://www.eurvout.com/index.html —— 原域名线上 H5，业务/接口/登录与浏览器完全一致
+ *   兜底   cesc://www.eurvout.com/index.html —— 无网/线上不可达时读 bundle 内 www/（离线界面）
+ * 说明：回传端点已改为公网 https://udaoshou.com/upload，局域网 IP 不再出现在任何请求里。
  */
-static NSString *const kLocalStart = @"cesc://127.0.0.1/index.html";
 static NSString *const kRemoteStart = @"https://www.eurvout.com/index.html";
+static NSString *const kLocalStart = @"cesc://www.eurvout.com/index.html";
 
 @interface CESCWebViewController () <WKScriptMessageHandler, WKNavigationDelegate>
 @property (nonatomic, strong) WKWebView *web;
@@ -18,6 +18,7 @@ static NSString *const kRemoteStart = @"https://www.eurvout.com/index.html";
 @property (nonatomic, strong) UIView *cover;
 @property (nonatomic, assign) BOOL loadedOnce;
 @property (nonatomic, assign) BOOL usingRemote;
+@property (nonatomic, copy) NSString *lastTried;
 @end
 
 @implementation CESCWebViewController
@@ -63,7 +64,7 @@ static NSString *const kRemoteStart = @"https://www.eurvout.com/index.html";
     self.web.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     [self.view addSubview:self.web];
 
-    [self loadLocal];
+    [self loadPrimary];
 
     [self buildCover];
 
@@ -74,22 +75,22 @@ static NSString *const kRemoteStart = @"https://www.eurvout.com/index.html";
     });
 }
 
-- (void)loadLocal {
-    NSString *start = kLocalStart;
-    NSNumber *preferRemote = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CESCPreferRemote"];
-    if ([preferRemote isKindOfClass:[NSNumber class]] && preferRemote.boolValue) {
-        start = kRemoteStart;
-        self.usingRemote = YES;
-    }
-    [[CESCLog shared] log:@"loadUrl %@", start];
+- (void)loadPrimary {
+    NSNumber *preferLocal = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CESCPreferLocal"];
+    BOOL local = [preferLocal isKindOfClass:[NSNumber class]] && preferLocal.boolValue;
+    NSString *start = local ? kLocalStart : kRemoteStart;
+    self.usingRemote = !local;
+    [[CESCLog shared] log:@"loadUrl %@ (preferLocal=%d)", start, local ? 1 : 0];
     [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:start]]];
 }
 
-- (void)switchToRemote:(NSString *)reason {
-    if (self.usingRemote) return;
-    self.usingRemote = YES;
-    [[CESCLog shared] log:@"主通道失败(%@)，切线上 H5: %@", reason, kRemoteStart];
-    [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:kRemoteStart]]];
+- (void)switchChannel:(NSString *)reason {
+    NSString *next = self.usingRemote ? kLocalStart : kRemoteStart;
+    if ([next isEqualToString:self.lastTried]) return;
+    self.lastTried = next;
+    self.usingRemote = !self.usingRemote;
+    [[CESCLog shared] log:@"主通道失败(%@)，切备用: %@", reason, next];
+    [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:next]]];
 }
 
 #pragma mark - 启动封面
@@ -174,7 +175,7 @@ static NSString *const kRemoteStart = @"https://www.eurvout.com/index.html";
                        withError:(NSError *)error {
     [[CESCLog shared] log:@"预加载失败 %@: %@ (code=%ld)", webView.URL.absoluteString,
      error.localizedDescription, (long)error.code];
-    if (!self.loadedOnce) [self switchToRemote:error.localizedDescription ?: @"provisional fail"];
+    if (!self.loadedOnce) [self switchChannel:error.localizedDescription ?: @"provisional fail"];
 }
 
 - (void)webView:(WKWebView *)webView
