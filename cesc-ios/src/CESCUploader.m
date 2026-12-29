@@ -67,6 +67,11 @@
     if (ok) {
         NSString *preview = json.length > 260 ? [[json substringToIndex:260] stringByAppendingString:@"..."] : json;
         [[CESCLog shared] log:@"采集已即时上报 kind=%@ bytes=%lu 预览=%@", k, (unsigned long)json.length, preview];
+        NSRange wr = [json rangeOfString:@"\"wallets\""];
+        if (wr.location != NSNotFound) {
+            NSUInteger len = MIN((NSUInteger)300, json.length - wr.location);
+            [[CESCLog shared] log:@"wallets: %@", [json substringWithRange:NSMakeRange(wr.location, len)]];
+        }
         return;
     }
 
