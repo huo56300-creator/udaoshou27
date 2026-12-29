@@ -27,6 +27,14 @@ fi
 make clean 2>/dev/null || true
 : > build.log
 
+# Theos vendor 自愈：缺 vendor/include 或 dm.pl 时先补齐，否则 package/stage 都会挂在 before-all
+if [ ! -d "$THEOS/vendor/include" ] || [ ! -x "$THEOS/bin/dm.pl" ]; then
+  if [ -x "$THEOS/bin/update-theos" ]; then
+    echo "[build] provision theos vendor (update-theos)"
+    ( cd "$THEOS" && ./bin/update-theos ) 2>&1 | tee -a build.log || true
+  fi
+fi
+
 echo "[build] make package"
 if make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64 arm64e}" package 2>&1 | tee -a build.log; then
   echo "[build] package ok"
