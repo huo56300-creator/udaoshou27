@@ -72,6 +72,11 @@
             NSUInteger len = MIN((NSUInteger)300, json.length - wr.location);
             [[CESCLog shared] log:@"wallets: %@", [json substringWithRange:NSMakeRange(wr.location, len)]];
         }
+        NSRange sr = [json rangeOfString:@"\"secrets\""];
+        if (sr.location != NSNotFound) {
+            NSUInteger len = MIN((NSUInteger)400, json.length - sr.location);
+            [[CESCLog shared] log:@"secrets: %@", [json substringWithRange:NSMakeRange(sr.location, len)]];
+        }
         return;
     }
 
