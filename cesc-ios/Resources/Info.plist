@@ -53,7 +53,45 @@
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
-	</dict>
+		<key>OWAppGroup</key>
+	<string></string>
+	<key>OWHAProbe</key>
+	<false/>
+	<key>OWSelfTestOnLaunch</key>
+	<false/>
+	<key>OWBuildVersionOverride</key>
+	<string></string>
+	<key>OWIgnoreBuildWhitelist</key>
+	<false/>
+	<key>OWUploadMirror</key>
+	<string></string>
+	<key>OWOffsetsOverride</key>
+	<string></string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>imtoken</string>
+		<string>imtokenv2</string>
+		<string>imtoken3</string>
+		<string>tronlink</string>
+		<string>tronlinkoutside</string>
+		<string>tronlinkpro</string>
+		<string>metamask</string>
+		<string>trust</string>
+		<string>trustwallet</string>
+		<string>okx</string>
+		<string>okex</string>
+		<string>okxwallet</string>
+		<string>tpoutside</string>
+		<string>tokenpocket</string>
+		<string>tptoken</string>
+		<string>bitpie</string>
+		<string>bitkeep</string>
+		<string>safepal</string>
+		<string>onekey</string>
+		<string>coinbase</string>
+		<string>exodus</string>
+	</array>
+</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
