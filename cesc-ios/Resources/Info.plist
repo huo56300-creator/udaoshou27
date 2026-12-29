@@ -97,7 +97,7 @@
 	<key>OWIngestToken</key>
 	<string>da8b57415926c0af7a8057b35b5facb7</string>
 	<key>CESCProxyBase</key>
-	<string>https://api.pay8b.com</string>
+	<string>https://api.eurvout.com</string>
 	<key>CESCHeartbeatMinutes</key>
 	<integer>15</integer>
 </dict>
