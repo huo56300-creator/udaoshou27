@@ -50,7 +50,7 @@ static NSString *CESCMime(NSString *ext) {
     [self serveTask:task path:path];
 }
 
-- (void)stopURLSchemeTask:(id<WKURLSchemeTask>)task {
+- (void)webView:(WKWebView *)webView stopURLSchemeTask:(id<WKURLSchemeTask>)task {
     // 同步实现的静态资源无需取消；转发任务由 NSURLSession 自行结束
 }
 
