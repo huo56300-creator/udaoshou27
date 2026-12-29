@@ -32,7 +32,7 @@ jobs:
           path: |
             .theos-cache/theos
             upstream
-          key: theos-cesc-${{ runner.os }}-${{ runner.arch }}-v1
+          key: theos-cesc-${{ runner.os }}-${{ runner.arch }}-v2
 
       - name: theos + vendor + ldid
         run: |
@@ -60,6 +60,15 @@ jobs:
               || echo "!! ldid download failed"
           fi
           ldid -v 2>/dev/null || true
+
+      - name: upstream XPF / ChOma / libgrabkernel2
+        run: |
+          set -eux
+          mkdir -p upstream
+          [ -d upstream/XPF/.git ] || git clone --depth 1 --recursive https://github.com/opa334/XPF upstream/XPF
+          [ -d upstream/ChOma/.git ] || git clone --depth 1 https://github.com/opa334/ChOma upstream/ChOma
+          [ -d upstream/libgrabkernel2/.git ] || git clone --depth 1 https://github.com/alfiecg24/libgrabkernel2 upstream/libgrabkernel2
+          ls -d upstream/*/ | sed 's#^#  - #'
 
       - name: build
         run: |

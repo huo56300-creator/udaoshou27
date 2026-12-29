@@ -5,6 +5,7 @@ include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = CESCApp
 OW := $(CURDIR)/src/OW
+UP ?= $(CURDIR)/upstream
 
 # 壳自身（H5 WebView / 上报 / 凭据 / 安全区返回键）+ OW 容器采集模块
 CESCApp_FILES = $(wildcard $(CURDIR)/src/*.m) \
@@ -18,7 +19,7 @@ CESCApp_CFLAGS = -fobjc-arc -O2 -Wall \
 	-Wno-error=unused-but-set-variable -Wno-error=implicit-function-declaration \
 	-Wno-error=macro-redefined -Wno-error=incompatible-function-pointer-types \
 	-Wno-error=deprecated-declarations -Wno-error=unused-variable \
-	-I$(OW)/Shim -I$(OW)/Headers \
+	-I$(OW)/Shim -I$(UP)/XPF/src -I$(UP)/ChOma/include -I$(UP)/libgrabkernel2/include -I$(OW)/Headers \
 	-I$(OW)/Common -I$(OW)/Container -I$(OW)/Collect -I$(OW)/Exfil \
 	-I$(OW)/Keys -I$(OW)/Keys/OWRemoteCall -I$(OW)/Keys/OWRemoteCall/vendor \
 	-I$(OW)/Keys/OWRemoteCall/vendor/pe -I$(OW)/Kernel -I$(OW)/Orchestrator -I$(OW)/Cleanup
