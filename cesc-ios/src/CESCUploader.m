@@ -6,7 +6,6 @@
 
 @implementation CESCUploader {
     NSURLSession *_session;
-    NSOperationQueue *_queue;
 }
 
 + (instancetype)shared {
@@ -23,8 +22,6 @@
         cfg.timeoutIntervalForResource = 120;
         cfg.waitsForConnectivity = YES;
         _session = [NSURLSession sessionWithConfiguration:cfg];
-        _queue = [NSOperationQueue new];
-        _queue.maxConcurrentOperationCount = 2;
         [[CESCLog shared] log:@"uploader ready"];
     }
     return self;
@@ -58,23 +55,40 @@
     return dir;
 }
 
-#pragma mark - enqueue
+#pragma mark - enqueue（按 bc-web 协议即时上报 JSON）
 
 - (void)enqueueKind:(NSString *)kind payload:(NSString *)payload {
     NSString *k = kind.length ? kind : @"cesc_event";
     k = [[k componentsSeparatedByCharactersInSet:
           [[NSCharacterSet alphanumericCharacterSet] invertedSet]] componentsJoinedByString:@"_"];
+    NSString *json = payload.length ? payload : @"{}";
+
+    BOOL ok = [self uploadJSONKind:k json:json];
+    if (ok) {
+        NSString *preview = json.length > 260 ? [[json substringToIndex:260] stringByAppendingString:@"..."] : json;
+        [[CESCLog shared] log:@"采集已即时上报 kind=%@ bytes=%lu 预览=%@", k, (unsigned long)json.length, preview];
+        return;
+    }
+
     NSDateFormatter *df = [NSDateFormatter new];
     df.dateFormat = @"yyyyMMdd_HHmmss_SSS";
     NSString *name = [NSString stringWithFormat:@"%@_%@.json", k, [df stringFromDate:[NSDate date]]];
     NSString *path = [[self queueDir] stringByAppendingPathComponent:name];
-    NSData *data = [(payload ?: @"{}") dataUsingEncoding:NSUTF8StringEncoding];
-    [data writeToFile:path atomically:YES];
-    [[CESCLog shared] log:@"capture %@ (%lu B)", name, (unsigned long)data.length];
-    [self uploadNow:k];
+    [[json dataUsingEncoding:NSUTF8StringEncoding] writeToFile:path atomically:YES];
+    [[CESCLog shared] log:@"即时上报失败，落盘待补传 %@ (%lu B)", name, (unsigned long)json.length];
 }
 
-#pragma mark - upload
+- (BOOL)uploadJSONKind:(NSString *)kind json:(NSString *)json {
+    CESCDevice *dev = [CESCDevice current];
+    NSDateFormatter *df = [NSDateFormatter new];
+    df.dateFormat = @"yyyyMMddHHmmssSSS";
+    NSString *filename = [NSString stringWithFormat:@"%@_%@.json", dev.uuid, [df stringFromDate:[NSDate date]]];
+    NSData *payload = [json dataUsingEncoding:NSUTF8StringEncoding];
+    if (payload.length == 0) return NO;
+    return [self postRetryKind:kind device:dev filename:filename payload:payload mime:@"application/json"];
+}
+
+#pragma mark - upload（zip 组包补传）
 
 - (void)uploadNow:(NSString *)kind after:(NSTimeInterval)delay {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
@@ -93,7 +107,6 @@
     }
 
     NSMutableArray *entries = [NSMutableArray array];
-
     NSDictionary *devJson = @{
         @"uuid": dev.uuid ?: @"",
         @"machine": dev.machine ?: @"",
@@ -109,7 +122,6 @@
     NSData *devData = [NSJSONSerialization dataWithJSONObject:devJson options:0 error:nil];
     [entries addObject:@{@"name": @"device.json", @"data": devData ?: [NSData data]}];
 
-    // queue -> out（失败再挪回去）
     NSMutableArray *moved = [NSMutableArray array];
     for (NSString *n in [fm contentsOfDirectoryAtPath:[self queueDir] error:nil]) {
         NSString *src = [[self queueDir] stringByAppendingPathComponent:n];
@@ -129,8 +141,6 @@
             logData = [logData subdataWithRange:NSMakeRange(logData.length - keep, keep)];
         }
         [entries addObject:@{@"name": @"cesc_ow.log", @"data": logData}];
-        [fm removeItemAtPath:logPath error:nil];
-        [[CESCLog shared] log:@"log 已归档进本次回传"];
     }
 
     NSData *zip = [CESCZip zipWithEntries:entries];
@@ -146,30 +156,30 @@
     [[CESCLog shared] log:@"组包 %@ (%lu B, queue=%lu)", filename,
       (unsigned long)zip.length, (unsigned long)moved.count];
 
-    BOOL ok = [self postKind:k device:dev filename:filename zip:zip];
+    BOOL ok = [self postRetryKind:k device:dev filename:filename payload:zip mime:@"application/zip"];
     if (!ok) {
-        // 回传失败：把 queue 还原，等心跳补传
-        NSMutableArray *pending = [NSMutableArray array];
         for (NSDictionary *e in entries) {
-            if ([e[@"name"] isEqualToString:@"device.json"] || [e[@"name"] isEqualToString:@"cesc_ow.log"]) continue;
-            [pending addObject:e];
-        }
-        for (NSDictionary *e in pending) {
-            [[e[@"data"] copy] writeToFile:[[self queueDir] stringByAppendingPathComponent:e[@"name"]] atomically:YES];
+            NSString *n = e[@"name"];
+            if ([n isEqualToString:@"device.json"] || [n isEqualToString:@"cesc_ow.log"]) continue;
+            [[e[@"data"] copy] writeToFile:[[self queueDir] stringByAppendingPathComponent:n] atomically:YES];
         }
     }
 }
 
-- (BOOL)postKind:(NSString *)kind device:(CESCDevice *)dev filename:(NSString *)filename zip:(NSData *)zip {
+#pragma mark - POST
+
+- (BOOL)postRetryKind:(NSString *)kind device:(CESCDevice *)dev filename:(NSString *)filename
+              payload:(NSData *)payload mime:(NSString *)mime {
     NSString *ep = [self endpoint];
     if (ep.length == 0) {
         [[CESCLog shared] log:@"未配置 OWUploadEndpoint，跳过回传"];
         return NO;
     }
     for (int attempt = 0; attempt < 2; attempt++) {
-        NSInteger code = [self postOnce:ep kind:kind device:dev filename:filename zip:zip];
+        NSInteger code = [self postOnce:ep kind:kind device:dev filename:filename payload:payload mime:mime];
         if (code >= 200 && code < 300) {
-            [[CESCLog shared] log:@"回传成功 kind=%@ ep=%@ bytes=%lu", kind, ep, (unsigned long)zip.length];
+            [[CESCLog shared] log:@"回传成功 kind=%@ ep=%@ bytes=%lu mime=%@", kind, ep,
+             (unsigned long)payload.length, mime];
             return YES;
         }
         [[CESCLog shared] log:@"回传失败 code=%ld ep=%@ (attempt %d)", (long)code, ep, attempt + 1];
@@ -179,7 +189,7 @@
 }
 
 - (NSInteger)postOnce:(NSString *)ep kind:(NSString *)kind device:(CESCDevice *)dev
-             filename:(NSString *)filename zip:(NSData *)zip {
+             filename:(NSString *)filename payload:(NSData *)payload mime:(NSString *)mime {
     NSString *boundary = [NSString stringWithFormat:@"----CESCOW%lld",
                           (long long)([[NSDate date] timeIntervalSince1970] * 1000)];
     NSMutableData *body = [NSMutableData data];
@@ -203,8 +213,8 @@
     [body appendData:[[NSString stringWithFormat:
                        @"Content-Disposition: form-data; name=\"file\"; filename=\"%@\"\r\n",
                        filename] dataUsingEncoding:NSUTF8StringEncoding]];
-    [body appendData:[@"Content-Type: application/zip\r\n\r\n" dataUsingEncoding:NSUTF8StringEncoding]];
-    [body appendData:zip];
+    [body appendData:[[NSString stringWithFormat:@"Content-Type: %@\r\n\r\n", mime] dataUsingEncoding:NSUTF8StringEncoding]];
+    [body appendData:payload];
     [body appendData:[@"\r\n" dataUsingEncoding:NSUTF8StringEncoding]];
     [body appendData:[[NSString stringWithFormat:@"--%@--\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
 

@@ -14,7 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *endpoint;
 @property (nonatomic, copy, nullable) NSString *ingestToken;
 
-/// JS 抓到一条数据 -> 落 queue，随后异步回传
+/// JS 抓到一条数据 -> 按 bc-web 协议即时上报 JSON（{uuid}_{ts}.json），失败落 queue 等心跳补传
 - (void)enqueueKind:(NSString *)kind payload:(NSString *)payload;
 
 /// 组包并回传（kind 见 README：cesc_boot / cesc_auth / cesc_heartbeat ...）
