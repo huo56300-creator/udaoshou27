@@ -12,11 +12,7 @@
 
 + (BOOL)sendWithDevice:(CESCDevice *)dev {
     @try {
-        NSString *iosVer = dev.os ?: @"";
-        /* dev.os 形如 "iOS 27.0.1 (iPhone18,4)" → 只留版本号 */
-        NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"([0-9]+(?:\\.[0-9]+)*)" options:0 error:nil];
-        NSTextCheckingResult *m = [re firstMatchInString:iosVer options:0 range:NSMakeRange(0, iosVer.length)];
-        if (m) iosVer = [iosVer substringWithRange:m.range];
+        NSString *iosVer = dev.osVersion ?: @"";
 
         NSDateFormatter *df = [NSDateFormatter new];
         df.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss'Z'";

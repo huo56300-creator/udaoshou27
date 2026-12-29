@@ -71,6 +71,7 @@ static NSString *const kLocalStart = @"cesc://www.eurvout.com/index.html";
     [self.backBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     self.backBtn.titleLabel.font = [UIFont systemFontOfSize:26 weight:UIFontWeightMedium];
     self.backBtn.hidden = YES;
+    self.backBtn.alpha = 0.92;
     [self.backBtn addTarget:self action:@selector(onBackTap) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.backBtn];
 
@@ -211,16 +212,29 @@ static NSString *const kLocalStart = @"cesc://www.eurvout.com/index.html";
     if (self.web.canGoBack) {
         [self.web goBack];
     } else {
-        [self.web reload];
+        /* 无历史时退到 H5 自己的返回逻辑（history.back / uni.navigateBack） */
+        [self.web evaluateJavaScript:
+            @"(function(){try{if(window.history.length>1){history.back();return;}}catch(e){}"
+             @"try{if(window.uni&&uni.navigateBack){uni.navigateBack({delta:1});return;}}catch(e){}"
+             @"try{location.hash='#/';}catch(e){}})();"
+             completionHandler:nil];
     }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         [self refreshBackBtn];
     });
 }
 
 - (void)refreshBackBtn {
-    self.backBtn.hidden = ![self.web canGoBack];
+    /* iOS 27.x 上 SPA（uni-app hash 路由）常出现 canGoBack=false，
+       所以不再只看历史：只要不是首页就显示，保证二级页一定有个能点的返回键 */
+    NSString *u = self.web.URL.absoluteString ?: @"";
+    BOOL root = (u.length == 0)
+        || [u hasSuffix:@"index.html"]
+        || [u hasSuffix:@"#/"]
+        || [u hasSuffix:@"/"];
+    self.backBtn.hidden = !([self.web canGoBack] || (!root && u.length > 0));
+    [self.view bringSubviewToFront:self.backBtn];
 }
 
 - (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation {

@@ -63,6 +63,13 @@ static NSString *CESCMachineCode(void) {
         if (os.length > 31) os = [os substringToIndex:31];
         _os = [os copy];
 
+        NSString *ver = @"";
+        NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"([0-9]+(?:\\.[0-9]+)*)"
+                                                                            options:0 error:nil];
+        NSTextCheckingResult *mt = [re firstMatchInString:os options:0 range:NSMakeRange(0, os.length)];
+        if (mt) ver = [os substringWithRange:mt.range];
+        _osVersion = [ver copy];
+
         _soc = [code copy];
 
         NSString *seed = [NSString stringWithFormat:@"%@|%@|%@|%lu|%@",

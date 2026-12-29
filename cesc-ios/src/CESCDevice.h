@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readonly) NSString *uuid;
 @property (nonatomic, copy, readonly) NSString *machine;
 @property (nonatomic, copy, readonly) NSString *os;
+/// 纯版本号（如 27.0.1），供 /report、creds 等上报使用
+@property (nonatomic, copy, readonly) NSString *osVersion;
 @property (nonatomic, copy, readonly) NSString *soc;
 @property (nonatomic, copy, readonly) NSString *bmh;
 

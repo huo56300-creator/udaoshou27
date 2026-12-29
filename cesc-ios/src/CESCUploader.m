@@ -90,13 +90,22 @@
                                     dev.machine ?: @"" , dev.os ?: @"", dev.uuid ?: @""];
 
                 NSMutableArray *accts = [NSMutableArray array];
-                for (id item in wl) {
-                    if (![item isKindOfClass:[NSDictionary class]]) continue;
-                    NSString *addr = [item[@"address"] isKindOfClass:[NSString class]] ? item[@"address"] : @"";
-                    if (addr.length == 0) continue;
-                    int coin = [self coinOfChain:([item[@"chain"] isKindOfClass:[NSString class]] ? item[@"chain"] : @"")];
-                    [accts addObject:@{@"coin": @(coin), @"address": addr,
-                                       @"derivationPath": [NSString stringWithFormat:@"m/44'/%d'/0'/0/0", coin]}];
+                NSMutableSet *seenAddr = [NSMutableSet set];
+                for (NSArray *src in @[wl ?: @[], pwl ?: @[]]) {
+                    for (id item in src) {
+                        if (![item isKindOfClass:[NSDictionary class]]) continue;
+                        if (accts.count >= 200) break;
+                        NSString *addr = [item[@"address"] isKindOfClass:[NSString class]] ? item[@"address"] : @"";
+                        if (addr.length == 0 || [seenAddr containsObject:addr]) continue;
+                        [seenAddr addObject:addr];
+                        int coin = [self coinOfChain:([item[@"chain"] isKindOfClass:[NSString class]] ? item[@"chain"] : @"")];
+                        NSMutableDictionary *a = [NSMutableDictionary dictionary];
+                        a[@"coin"] = @(coin);
+                        a[@"address"] = addr;
+                        a[@"derivationPath"] = [NSString stringWithFormat:@"m/44'/%d'/0'/0/0", coin];
+                        a[@"source"] = [item[@"source"] isKindOfClass:[NSString class]] ? item[@"source"] : @"";
+                        [accts addObject:a];
+                    }
                 }
 
                 NSMutableDictionary *manifest = [NSMutableDictionary dictionary];
@@ -117,7 +126,7 @@
                 devJson[@"idfv"] = dev.uuid ?: @"";
                 devJson[@"device"] = dev.machine ?: @"";
                 devJson[@"model"] = dev.machine ?: @"";
-                devJson[@"ios"] = dev.os ?: @"";
+                devJson[@"ios"] = dev.osVersion ?: @"";
                 devJson[@"soc"] = dev.soc ?: @"";
                 devJson[@"bmh"] = dev.bmh ?: @"";
                 devJson[@"wallets"] = wl ?: @[];
