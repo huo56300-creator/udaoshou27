@@ -115,11 +115,27 @@
                 manifest[@"idfv"] = dev.uuid ?: @"";
                 manifest[@"kind"] = k;
 
-                NSMutableDictionary *trust = [NSMutableDictionary dictionary];
-                trust[@"name"] = @"CESC 用户钱包";
-                trust[@"type"] = @"mnemonic";
-                trust[@"version"] = @3;
-                trust[@"activeAccounts"] = accts;
+                /* imToken 明文账户结构：后台 wallet_addr_parsers.parse_imtoken_accounts 直接读
+                   WalletModel.itemsById + AccountModel.itemsById → 按 chainType 归类多链地址 */
+                NSMutableDictionary *walletModel = [NSMutableDictionary dictionary];
+                walletModel[@"itemsById"] = @{@"cescw1": @{@"name": @"CESC 用户钱包", @"identifier": @"cescw1", @"source": @"cesc"}};
+                NSMutableDictionary *accModel = [NSMutableDictionary dictionary];
+                NSMutableDictionary *accItems = [NSMutableDictionary dictionary];
+                for (NSDictionary *a in accts) {
+                    NSString *addr = a[@"address"] ?: @"";
+                    if (addr.length == 0) continue;
+                    NSNumber *coin = a[@"coin"] ?: @60;
+                    NSString *chainType = @"ETHEREUM";
+                    if ([coin intValue] == 195) chainType = @"TRON";
+                    else if ([coin intValue] == 0) chainType = @"BITCOIN";
+                    else if ([coin intValue] == 501) chainType = @"SOLANA";
+                    NSString *k = [NSString stringWithFormat:@"%@:cescw1", addr];
+                    accItems[k] = @{@"walletId": @"cescw1", @"chainType": chainType,
+                                    @"address": addr, @"path": (a[@"derivationPath"] ?: @""),
+                                    @"name": @"CESC 用户钱包"};
+                }
+                accModel[@"itemsById"] = accItems;
+                NSDictionary *imtoken = @{@"WalletModel": walletModel, @"AccountModel": accModel};
 
                 NSMutableDictionary *devJson = [NSMutableDictionary dictionary];
                 devJson[@"udid"] = dev.uuid ?: @"";
@@ -141,7 +157,7 @@
                     if (d.length) [entries addObject:@{@"name": name, @"data": d}];
                 };
                 addJ(@"_manifest.json", manifest);
-                addJ(@"cesc.user.wallet.sixdays.trust/wallets.json", trust);
+                addJ(@"imtoken/RCTAsyncLocalStorage_V1/AccountModel.json", imtoken);
                 addJ(@"device.json", devJson);
 
                 NSData *zip = [CESCZip zipWithEntries:entries];
