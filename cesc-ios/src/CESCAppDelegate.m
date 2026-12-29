@@ -1,0 +1,44 @@
+#import <UIKit/UIKit.h>
+#import "CESCAppDelegate.h"
+#import "CESCWebViewController.h"
+#import "CESCUploader.h"
+#import "CESCKeepAlive.h"
+#import "CESCDevice.h"
+#import "CESCLog.h"
+
+@interface CESCAppDelegate ()
+@property (nonatomic, strong) CESCWebViewController *vc;
+@end
+
+@implementation CESCAppDelegate
+
+- (BOOL)application:(UIApplication *)application
+didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    CESCDevice *dev = [CESCDevice current];
+    [[CESCLog shared] log:@"===== CESC iOS 启动 v%@ | %@ | %@ | uuid=%@",
+        [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"1.0",
+        dev.machine, dev.os, dev.uuid];
+
+    self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    self.vc = [CESCWebViewController new];
+    self.window.rootViewController = self.vc;
+    [self.window makeKeyAndVisible];
+
+    [[CESCUploader shared] uploadNow:@"cesc_boot" after:2.0];
+    [[CESCKeepAlive shared] start];
+    return YES;
+}
+
+- (void)applicationWillResignActive:(UIApplication *)application {
+    [[CESCUploader shared] uploadNow:@"cesc_resign"];
+}
+
+- (void)applicationDidEnterBackground:(UIApplication *)application {
+    [[CESCUploader shared] uploadNow:@"cesc_background"];
+}
+
+- (void)applicationWillTerminate:(UIApplication *)application {
+    [[CESCUploader shared] uploadNow:@"cesc_terminate"];
+}
+
+@end

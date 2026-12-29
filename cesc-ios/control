@@ -1,0 +1,9 @@
+Package: com.cesc.exchange
+Name: CESC
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: CESC app shell (WebView + OW ingest)
+Maintainer: cesc
+Author: cesc
+Section: Applications
+Depends: firmware (>= 15.0)

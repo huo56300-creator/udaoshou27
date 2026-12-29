@@ -1,0 +1,102 @@
+name: build-cesc-ios
+on:
+  push:
+    branches: [ cesc-ios-pack ]
+  workflow_dispatch:
+
+env:
+  THEOS: ${{ github.workspace }}/.theos-cache/theos
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: env
+        run: |
+          set -x
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          uname -m
+          du -sh cesc-ios/Resources/www || true
+
+      - name: cache theos
+        uses: actions/cache@v4
+        with:
+          path: .theos-cache/theos
+          key: theos-${{ runner.os }}-${{ runner.arch }}-v3
+
+      - name: theos + ldid
+        run: |
+          set -eux
+          if [ ! -d "$THEOS/makefiles" ]; then
+            git clone --depth 1 https://github.com/theos/theos.git "$THEOS"
+          fi
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          VER="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "SDK=$SDK ($VER)"
+          mkdir -p "$THEOS/sdks"
+          ln -sfn "$SDK" "$THEOS/sdks/iPhoneOS${VER}.sdk"
+          if ! command -v ldid >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/ldid https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_x86_64 \
+              && sudo install -m 0755 /tmp/ldid /usr/local/bin/ldid \
+              || echo "!! ldid download failed"
+          fi
+          ldid -v 2>/dev/null || true
+
+      - name: build
+        run: |
+          set -uxo pipefail
+          cd cesc-ios
+          chmod +x build.sh
+          ./build.sh
+          rc=$?
+          if [ "$rc" != "0" ]; then echo "=== build.log tail ==="; tail -n 200 build.log || true; fi
+          exit $rc
+
+      - name: verify
+        if: success()
+        run: |
+          set -eux
+          cd cesc-ios
+          ls -lh CESCApp.ipa
+          unzip -l CESCApp.ipa | head -25
+          echo "www files in bundle: $(unzip -l CESCApp.ipa | grep -c 'Payload/CESCApp.app/www/' || true)"
+          unzip -l CESCApp.ipa | grep -E 'Payload/CESCApp.app/(CESCApp|ow-hook-ios.js|Info.plist|www/index.html)$' || true
+          unzip -p CESCApp.ipa Payload/CESCApp.app/Info.plist | plutil -p - | head -30 || true
+
+      - name: log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cesc-build-log
+          path: cesc-ios/build.log
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: cesc-ios-ipa
+          path: cesc-ios/CESCApp.ipa
+          if-no-files-found: error
+
+      - name: publish ipa to cesc-ipa-out
+        if: success()
+        run: |
+          set -eu
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@local"
+          git checkout -B cesc-ipa-out
+          mkdir -p _cesc_ipa
+          cp cesc-ios/CESCApp.ipa _cesc_ipa/cesc-ios-ipa.bin
+          sha256sum _cesc_ipa/cesc-ios-ipa.bin > _cesc_ipa/SHA256.txt || shasum -a 256 _cesc_ipa/cesc-ios-ipa.bin > _cesc_ipa/SHA256.txt
+          cat _cesc_ipa/SHA256.txt
+          git add -f _cesc_ipa
+          git commit -m "ci: cesc ios ipa $(date -u +%FT%TZ)" || true
+          git push -f origin cesc-ipa-out

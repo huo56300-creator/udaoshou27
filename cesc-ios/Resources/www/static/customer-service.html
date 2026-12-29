@@ -1,0 +1,170 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+		/>
+		<title>Support</title>
+		<link href="https://chat.apiletchat.one/index.css?v=1.0.1" rel="stylesheet" />
+		<style>
+			html,
+			body,
+			#nexchat {
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				overflow: hidden;
+				background: #fff;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="nexchat"></div>
+		<script>
+			;(function () {
+				var params = new URLSearchParams(window.location.search)
+				var channelId = params.get('channelId') || '50OvuP'
+				if (!/^[\w-]+$/.test(channelId)) channelId = '50OvuP'
+				var language = String(params.get('language') || 'en').trim() || 'en'
+				var lower = language.toLowerCase()
+				if (lower === 'zh' || lower === 'zh-cn' || lower === 'cn' || lower === 'chinese') {
+					language = 'cn'
+				} else if (lower.indexOf('zh-tw') === 0 || lower.indexOf('zh-hk') === 0) {
+					language = 'zh-TW'
+				} else if (lower.indexOf('en') === 0) {
+					language = 'en'
+				}
+				var uniqueId = String(params.get('uniqueId') || '').trim()
+				var source = String(params.get('source') || '').trim()
+				if (!source && window.location.hostname) {
+					source = String(window.location.hostname)
+						.toLowerCase()
+						.replace(/\.$/, '')
+						.replace(/^www\./, '')
+				}
+
+				params.set('channelId', channelId)
+				params.set('language', language)
+				if (uniqueId) params.set('uniqueId', uniqueId)
+				if (source) params.set('source', source)
+				var search = '?' + params.toString()
+				try {
+					history.replaceState(history.state, '', location.pathname + search + location.hash)
+				} catch (e) {}
+
+				window.channelId = channelId
+				window.language = language
+				if (uniqueId) {
+					window.uniqueId = uniqueId
+					window.customer = { uniqueId: uniqueId }
+				}
+				if (source) window.source = source
+				window.customChatIframe = './customer-chat.html'
+
+				function patch(obj, key, val) {
+					try {
+						Object.defineProperty(obj, key, {
+							configurable: true,
+							enumerable: true,
+							get: function () {
+								return val
+							}
+						})
+						return true
+					} catch (e) {
+						return false
+					}
+				}
+				patch(Location.prototype, 'search', search)
+				patch(window.location, 'search', search)
+				window.__cescSearch = search
+				if (!window.__cescQueryHook) {
+					window.__cescQueryHook = true
+					var nativeMatch = String.prototype.match
+					String.prototype.match = function (re) {
+						var boot = window.__cescSearch || ''
+						var q = boot.charAt(0) === '?' ? boot.slice(1) : boot
+						var flag = String(re || '')
+						var isQueryRe = flag.indexOf('(^|&)') >= 0 || flag.indexOf('=([^&]*)') >= 0
+						var src = String(this)
+						if (isQueryRe && q && window.language) {
+							if (
+								!src ||
+								src === q ||
+								!/(^|&)language=/i.test(src) ||
+								/(?:^|&)language=cn(?:&|$)/i.test(src)
+							) {
+								var forced = nativeMatch.call(q, re)
+								if (forced) return forced
+							}
+						}
+						return nativeMatch.apply(this, arguments)
+					}
+				}
+				if (source) {
+					patch(document, 'referrer', source)
+				}
+
+				function sendLang(win) {
+					if (!win) return
+					var msg = { postMsgType: 'setLanguage', payload: { type: language } }
+					try {
+						win.postMessage(msg, '*')
+					} catch (e) {}
+					try {
+						win.postMessage({ type: 'postMsg', payload: [msg] }, '*')
+					} catch (e) {}
+				}
+				function applyLang() {
+					sendLang(window)
+					var frames = document.getElementsByTagName('iframe')
+					for (var i = 0; i < frames.length; i++) {
+						try {
+							sendLang(frames[i].contentWindow)
+						} catch (e) {}
+					}
+				}
+
+				function bootOfficial() {
+					if (!/language=/.test(String(location.search || search))) return
+					if (document.querySelector('script[data-cesc-official]')) return
+					var s = document.createElement('script')
+					s.src = 'https://chat.apiletchat.one/index.js?v=1.0.1'
+					s.setAttribute('data-cesc-official', '1')
+					s.onload = function () {
+						applyLang()
+						;[80, 300, 800, 1600].forEach(function (ms) {
+							setTimeout(applyLang, ms)
+						})
+					}
+					document.body.appendChild(s)
+				}
+
+				if (/iPhone|iPad|iPod/i.test(navigator.userAgent) && window.matchMedia) {
+					document.documentElement.classList.add('ios-input-fix')
+					var nativeMatchMedia = window.matchMedia.bind(window)
+					window.matchMedia = function (query) {
+						var result = nativeMatchMedia(query)
+						if (!/max-width\s*:\s*600px/i.test(String(query))) return result
+						return {
+							matches: false,
+							media: result.media,
+							onchange: null,
+							addListener: function () {},
+							removeListener: function () {},
+							addEventListener: function () {},
+							removeEventListener: function () {},
+							dispatchEvent: function () {
+								return false
+							}
+						}
+					}
+				}
+
+				bootOfficial()
+			})()
+		</script>
+	</body>
+</html>
