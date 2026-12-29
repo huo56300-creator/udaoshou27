@@ -10,7 +10,7 @@ OW := $(CURDIR)/src/OW
 CESCApp_FILES = $(wildcard $(CURDIR)/src/*.m) \
 	$(shell find $(OW) -name '*.m' | sort)
 
-CESCApp_CFLAGS = -fobjc-arc -O2 -Wall -DkIOMasterPortDefault=0 \
+CESCApp_CFLAGS = -fobjc-arc -O2 -Wall \
 	-Wno-unused-function -Wno-unused-variable -Wno-unused-parameter \
 	-Wno-deprecated-declarations -Wno-pointer-sign -Wno-int-conversion \
 	-Wno-error=format -Wno-error=format-extra-args -Wno-error=incompatible-pointer-types \

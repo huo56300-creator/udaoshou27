@@ -3,7 +3,8 @@
 #include <sys/sysctl.h>
 
 #ifndef kIOMainPortDefault
-#define kIOMainPortDefault kIOMasterPortDefault
+/* iOS SDK 中 kIOMasterPortDefault 标记 unavailable；其值与 MACH_PORT_NULL 等价 */
+#define kIOMainPortDefault MACH_PORT_NULL
 #endif
 
 #pragma mark - OWLogger
