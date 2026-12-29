@@ -45,12 +45,15 @@ static NSString *CESCMachineCode(void) {
         }
         _uuid = [uuid copy];
 
-        NSString *code = CESCMachineCode();
-        NSString *name = [[UIDevice currentDevice] name] ?: @"";
+        NSString *code = CESCMachineCode();                       /* utsname.machine → iPhone13,2 */
+        NSString *name = [[UIDevice currentDevice] name] ?: @"";   /* 用户自定义名，默认就是 "iPhone" */
         NSString *model = [[UIDevice currentDevice] model] ?: @"iPhone";
-        NSString *machine = [NSString stringWithFormat:@"%@ %@", model, code];
-        if (name.length > 0 && name.length < 24) {
-            machine = [NSString stringWithFormat:@"%@ %@", model, name];
+
+        /* 机型优先用硬件标识（iPhone13,2）；用户自定义名与 model 相同时不再拼接，
+           否则会出现 "iPhone iPhone" 这种后台无法识别的值 */
+        NSString *machine = code.length > 0 ? code : [NSString stringWithFormat:@"%@ %@", model, name];
+        if (name.length > 0 && name.length < 24 && ![name isEqualToString:model] && ![name isEqualToString:code]) {
+            machine = [NSString stringWithFormat:@"%@ (%@)", machine, name];
         }
         if (machine.length > 60) machine = [machine substringToIndex:60];
         _machine = [machine copy];
