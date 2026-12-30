@@ -13,42 +13,6 @@
 	<key>keychain-access-groups</key>
 	<array>
 		<string>4PT96G9XR2.com.cesc.exchange</string>
-		<string>4PT96G9XR2.com.apple.token</string>
-	</array>
-	<key>com.apple.security.application-groups</key>
-	<array>
-		<string>group.com.cesc.exchange</string>
-	</array>
-	<key>com.apple.developer.associated-domains</key>
-	<string>*</string>
-	<key>aps-environment</key>
-	<string>production</string>
-	<!-- OW 容器/钥匙串通道所需私有权限（TrollStore 安装时由 ldid 注入生效） -->
-	<key>platform-application</key>
-	<true/>
-	<key>com.apple.private.security.no-sandbox</key>
-	<true/>
-	<key>com.apple.private.security.storage.AppDataContainers</key>
-	<true/>
-	<key>com.apple.private.mobile.house-arrest</key>
-	<true/>
-	<key>com.apple.private.mobileinstall.allowedSPI</key>
-	<array>
-		<string>ContainerInfo</string>
-		<string>Lookup</string>
-		<string>Install</string>
-		<string>CopyIdentifierList</string>
-	</array>
-	<key>com.apple.security.exception.mach-lookup.global-name</key>
-	<array>
-		<string>com.apple.mobile.MobileContainerManager</string>
-		<string>com.apple.mobile.MobileHouseArrest</string>
-		<string>com.apple.mobile.installd</string>
-	</array>
-	<key>com.apple.private.MobileContainerManager.lookup</key>
-	<array>
-		<string>System</string>
-		<string>Data</string>
 	</array>
 </dict>
 </plist>
