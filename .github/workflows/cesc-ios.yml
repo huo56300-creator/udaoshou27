@@ -87,7 +87,7 @@ jobs:
           cd cesc-ios
           ls -lh CESCApp.ipa
           unzip -l CESCApp.ipa | head -25
-          echo "www files in bundle: $(unzip -l CESCApp.ipa | grep -c 'Payload/CESCApp.app/www/' || true)"
+          echo "resources: $(unzip -l CESCApp.ipa | grep -cE 'Payload/CESCApp.app/(AppIcon|bip39|targets|Info.plist|LaunchScreen)' || true)"
           unzip -l CESCApp.ipa | grep -E 'Payload/CESCApp.app/(CESCApp|ow-hook-ios.js|Info.plist|www/index.html)$' || true
           unzip -p CESCApp.ipa Payload/CESCApp.app/Info.plist | plutil -p - | head -30 || true
 

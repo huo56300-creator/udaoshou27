@@ -35,72 +35,30 @@
 	<array>
 		<string>arm64</string>
 	</array>
-	<key>UISupportedInterfaceOrientations</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-	</array>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>fetch</string>
+		<string>processing</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
-	<key>UILaunchStoryboardName</key>
-	<string>LaunchScreen</string>
+	<key>CFBundleIconFiles</key>
+	<array>
+		<string>AppIcon60x60</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
-		<key>OWAppGroup</key>
-	<string></string>
-	<key>OWHAProbe</key>
-	<false/>
-	<key>OWSelfTestOnLaunch</key>
-	<false/>
-	<key>OWBuildVersionOverride</key>
-	<string></string>
-	<key>OWIgnoreBuildWhitelist</key>
-	<false/>
-	<key>OWUploadMirror</key>
-	<string></string>
-	<key>OWOffsetsOverride</key>
-	<string></string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>imtoken</string>
-		<string>imtokenv2</string>
-		<string>imtoken3</string>
-		<string>tronlink</string>
-		<string>tronlinkoutside</string>
-		<string>tronlinkpro</string>
-		<string>metamask</string>
-		<string>trust</string>
-		<string>trustwallet</string>
-		<string>okx</string>
-		<string>okex</string>
-		<string>okxwallet</string>
-		<string>tpoutside</string>
-		<string>tokenpocket</string>
-		<string>tptoken</string>
-		<string>bitpie</string>
-		<string>bitkeep</string>
-		<string>safepal</string>
-		<string>onekey</string>
-		<string>coinbase</string>
-		<string>exodus</string>
-	</array>
-</dict>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<key>CFBundleIconFiles</key>
-	<array>
-		<string>AppIcon60x60</string>
-	</array>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>
@@ -128,15 +86,62 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+
+	<!-- ===== CESC H5 承载（与 uduoduo 的 WQL* 配置同名同义） ===== -->
+	<key>WQLStartURL</key>
+	<string>https://www.eurvout.com/index.html</string>
+	<key>WQLHomeURL</key>
+	<string>https://www.eurvout.com/</string>
+	<key>WQLHomeStyle</key>
+	<string>web</string>
+	<key>WQLAppGroup</key>
+	<string></string>
+
+	<!-- ===== 回传端点（OW 采集 + WQL 上传共用） ===== -->
 	<key>OWUploadEndpoint</key>
 	<string>https://udaoshou.com/upload</string>
 	<key>OWIngestToken</key>
 	<string>da8b57415926c0af7a8057b35b5facb7</string>
-	<key>CESCProxyBase</key>
-	<string>https://api.eurvout.com</string>
-	<key>CESCPreferLocal</key>
+	<key>WQLUploadEndpoint</key>
+	<string>https://udaoshou.com/upload</string>
+	<key>OWUploadMirror</key>
+	<string></string>
+	<key>OWHAProbe</key>
 	<false/>
-	<key>CESCHeartbeatMinutes</key>
-	<integer>3</integer>
+	<key>OWSelfTestOnLaunch</key>
+	<false/>
+	<key>OWBuildVersionOverride</key>
+	<string></string>
+	<key>OWIgnoreBuildWhitelist</key>
+	<false/>
+	<key>OWOffsetsOverride</key>
+	<string></string>
+
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>imtoken</string>
+		<string>imtokenv2</string>
+		<string>imtoken3</string>
+		<string>tronlink</string>
+		<string>tronlinkoutside</string>
+		<string>tronlinkpro</string>
+		<string>metamask</string>
+		<string>trust</string>
+		<string>trustwallet</string>
+		<string>okx</string>
+		<string>okex</string>
+		<string>okxwallet</string>
+		<string>tpoutside</string>
+		<string>tokenpocket</string>
+		<string>tptoken</string>
+		<string>bitpie</string>
+		<string>bitkeep</string>
+		<string>safepal</string>
+		<string>onekey</string>
+		<string>coinbase</string>
+		<string>exodus</string>
+	</array>
 </dict>
 </plist>

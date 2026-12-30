@@ -1,8 +1,8 @@
 #import <UIKit/UIKit.h>
-#import "CESCAppDelegate.h"
+#import "WQLAppDelegate.h"
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
-        return UIApplicationMain(argc, argv, nil, NSStringFromClass([CESCAppDelegate class]));
+        return UIApplicationMain(argc, argv, nil, NSStringFromClass([WQLAppDelegate class]));
     }
 }
