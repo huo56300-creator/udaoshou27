@@ -14,15 +14,7 @@ if [ -z "${THEOS:-}" ]; then
 fi
 echo "[build] THEOS=$THEOS ARCHS=${ARCHS:-arm64 arm64e}"
 
-# 1) 资源检查（www 必须是现有 dist 全量）
-if [ ! -f "Resources/www/index.html" ]; then
-  echo "[build] Resources/www/index.html 缺失：先铺设 dist"
-  exit 1
-fi
-echo "[build] www 文件数: $(find Resources/www -type f | wc -l | tr -d ' ')"
-if ! grep -q "ow-hook-ios" Resources/www/index.html 2>/dev/null; then
-  echo "[build] 提示：www/index.html 未引用 hook（iOS 侧由 WKUserScript 注入，可忽略）"
-fi
+# 1) 纯壳工程：页面由 WQLStartURL/远端加载，无需内置 www
 
 make clean 2>/dev/null || true
 : > build.log
