@@ -24,6 +24,8 @@ static NSString *WQLWebMachine(void) {
 @property (nonatomic, strong) UIView *errorBox;
 @property (nonatomic, assign) NSInteger retryCount;
 @property (nonatomic, assign) BOOL loading;
+@property (nonatomic, strong) UIButton *backButton;
+@property (nonatomic, strong) NSTimer *backTimer;
 
 @end
 
@@ -121,6 +123,8 @@ static NSString *WQLWebMachine(void) {
 }
 
 - (void)dealloc {
+    [_backTimer invalidate];
+    _backTimer = nil;
     @try {
         [self.webView removeObserver:self forKeyPath:@"estimatedProgress"];
     } @catch (__unused NSException *e) {
@@ -151,6 +155,53 @@ static NSString *WQLWebMachine(void) {
             [back.heightAnchor constraintEqualToConstant:36.0],
         ]];
     }
+    self.backButton = back;
+    back.hidden = YES;      // 默认不显示：首页、自带返回的二级页都不显示
+
+    // 0.8s 轮询：页面是否自带返回键 / 是否还有可退历史
+    __weak typeof(self) weakSelf = self;
+    self.backTimer = [NSTimer scheduledTimerWithTimeInterval:0.8 repeats:YES block:^(NSTimer *t) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self) return;
+        [self refreshBackButton];
+    }];
+}
+
+#pragma mark - 返回键可见性（避免与页面自带返回重复 / 首页常驻）
+
+static NSString *WQLBackProbeJS(void) {
+    return @"(function(){"
+           "try{"
+           "var p=(location.pathname+location.hash).toLowerCase();"
+           "if(p.indexOf('pages/index/index')>=0||p.indexOf('pages/hall')>=0||"
+           "   p.indexOf('pages/mine')>=0||p.indexOf('pages/order')>=0) return 'home|'+history.length;"
+           "var sel=['.uni-page-head-btn','uni-page-head .uni-btn-icon','.uni-back','[class*=\"back-btn\"]',"
+           "'[class*=\"backIcon\"]','[class*=\"icon-back\"]','[class*=\"arrow-left\"]','[class*=\"chevron-left\"]'];"
+           "for(var i=0;i<sel.length;i++){var e=document.querySelectorAll(sel[i]);"
+           "for(var j=0;j<e.length;j++){var r=e[j].getBoundingClientRect();"
+           "if(r.width>8&&r.height>8&&r.top>=0&&r.top<160&&r.left>=0&&r.left<180) return 'page|'+history.length;}}"
+           "return 'none|'+history.length;"
+           "}catch(err){return 'err|0';}"
+           "})()";
+}
+
+- (void)refreshBackButton {
+    if (!self.backButton || !self.webView) return;
+    __weak typeof(self) weakSelf = self;
+    [self.webView evaluateJavaScript:WQLBackProbeJS() completionHandler:^(id result, NSError *err) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (!self || !self.backButton) return;
+        NSString *r = [result isKindOfClass:[NSString class]] ? result : @"";
+        NSArray<NSString *> *parts = [r componentsSeparatedByString:@"|"];
+        NSString *kind = parts.count ? parts[0] : @"";
+        NSInteger hist = parts.count > 1 ? [parts[1] integerValue] : 0;
+        // 只在「页面没有自带返回」且「确实还有历史可退」时显示
+        BOOL show = [kind isEqualToString:@"none"] && (hist > 1 || self.webView.canGoBack);
+        if (self.backButton.hidden != !show) {
+            self.backButton.hidden = !show;
+            WQLLogLine(@"返回键: kind=%@ hist=%ld show=%@", kind.length ? kind : @"-", (long)hist, show ? @"Y" : @"N");
+        }
+    }];
 }
 
 - (void)onBackTapped {
