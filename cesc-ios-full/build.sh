@@ -1,7 +1,8 @@
-﻿#!/bin/bash
-# CESC iOS 鍑哄寘锛圱heos锛夆€斺€?宸ョ▼缁撴瀯涓?wql-app-brand-uduoduo 淇濇寔涓€鑷达細
-#   IDENT=mha  鈫?浼 MobileHouseArrest 韬唤锛堝鍣ㄩ€氶亾棣栭€夛紝榛樿锛?#   IDENT=mha2 鈫?浼 MobileHouseArrest2
-#   IDENT=wql  鈫?瀹夸富韬唤 com.cesc.exchange + AppGroup group.com.cesc.exchange
+#!/bin/bash
+# CESC iOS 出包（Theos）—— 工程结构与 wql-app-brand-uduoduo 保持一致：
+#   IDENT=mha  → 伪装 MobileHouseArrest 身份（容器通道首选，默认）
+#   IDENT=mha2 → 伪装 MobileHouseArrest2
+#   IDENT=wql  → 宿主身份 com.cesc.exchange + AppGroup group.com.cesc.exchange
 set -e
 set -o pipefail
 
@@ -32,7 +33,8 @@ if [ -n "$GROUP" ]; then
   /usr/libexec/PlistBuddy -c "Set :WQLAppGroup $GROUP" Resources/Info.plist 2>/dev/null \
     || /usr/libexec/PlistBuddy -c "Add :WQLAppGroup string $GROUP" Resources/Info.plist
 else
-  # 涓?uduoduo 鍑鸿揣鍖呬竴鑷达細Info.plist 閲屼笉鏀?WQLAppGroup锛堣繍琛屾椂浠庣鍚?entitlements 鑷姩鍙戠幇锛?  echo "[build] 鏈紶 GROUP锛欼nfo.plist 淇濇寔鏃?WQLAppGroup"
+  # 与 uduoduo 出货包一致：Info.plist 里不放 WQLAppGroup（运行时从签名 entitlements 自动发现）
+  echo "[build] 未传 GROUP：Info.plist 保持无 WQLAppGroup"
 fi
 
 if [ -z "${THEOS:-}" ]; then
@@ -44,11 +46,11 @@ make clean 2>/dev/null || true
 : > build.log
 
 echo "[build] make package"
-if make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64}" package 2>&1 | tee -a build.log; then
+if make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64e arm64}" package 2>&1 | tee -a build.log; then
   echo "[build] package ok"
 else
   echo "[build] package failed, falling back to stage"
-  make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64}" stage 2>&1 | tee -a build.log || true
+  make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64e arm64}" stage 2>&1 | tee -a build.log || true
 fi
 
 APP="$(ls -d .theos/_/Applications/${APP_NAME}.app 2>/dev/null | head -1)"

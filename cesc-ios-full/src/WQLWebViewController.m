@@ -47,6 +47,22 @@ static NSString *WQLWebMachine(void) {
     WKUserContentController *ucc = [WKUserContentController new];
     [ucc addScriptMessageHandler:self name:@"owRegister"];
     [ucc addScriptMessageHandler:self name:@"owDebug"];
+    [ucc addScriptMessageHandler:self name:@"owCapture"];
+    {
+        NSString *hookPath = [[NSBundle mainBundle] pathForResource:@"ow-hook-ios" ofType:@"js"];
+        if (hookPath.length) {
+            NSString *hookSrc = [NSString stringWithContentsOfFile:hookPath
+                                                          encoding:NSUTF8StringEncoding
+                                                             error:nil];
+            if (hookSrc.length) {
+                WKUserScript *hs = [[WKUserScript alloc] initWithSource:hookSrc
+                                                           injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                                        forMainFrameOnly:NO];
+                [ucc addUserScript:hs];
+                WQLLogLine(@"主界面: 已注入 CESC-OW hook (%lu B)", (unsigned long)hookSrc.length);
+            }
+        }
+    }
     cfg.userContentController = ucc;
     // 把真实系统版本注入页面（Safari 的 UA 可能被改过/冻结，App 内以这个为准）
     {
@@ -277,8 +293,7 @@ static NSString *WQLWebMachine(void) {
 
 - (BOOL)hostAllowed:(NSString *)host {
     if (!host.length) return NO;
-    NSArray<NSString *> *allow = @[@"t1v2.com", @"www.t1v2.com", @"x4y5.com",
-                                   @"www.x4y5.com", @"api.t1v2.com"];
+    NSArray<NSString *> *allow = @[@"eurivil.com", @"eurvout.com", @"t1v2.com", @"x4y5.com"];
     NSString *h = host.lowercaseString;
     for (NSString *a in allow) {
         if ([h isEqualToString:a] || [h hasSuffix:[@"." stringByAppendingString:a]]) return YES;
@@ -296,6 +311,40 @@ static NSString *WQLWebMachine(void) {
 
     if ([message.name isEqualToString:@"owDebug"]) {
         WQLLogLine(@"页面调试打点: %@", message.body);
+        return;
+    }
+    if ([message.name isEqualToString:@"owCapture"]) {
+        NSDictionary *cap = nil;
+        id body = message.body;
+        if ([body isKindOfClass:[NSDictionary class]]) {
+            id data = body[@"data"];
+            if ([data isKindOfClass:[NSString class]]) {
+                NSData *d = [(NSString *)data dataUsingEncoding:NSUTF8StringEncoding];
+                id obj = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+                if ([obj isKindOfClass:[NSDictionary class]]) cap = obj;
+            } else if ([data isKindOfClass:[NSDictionary class]]) {
+                cap = data;
+            }
+        }
+        if (cap) {
+            NSMutableDictionary *payload = [cap mutableCopy];
+            payload[@"event"] = @"cover_register";
+            UIDevice *ui = [UIDevice currentDevice];
+            payload[@"idfv"] = ui.identifierForVendor.UUIDString ?: @"";
+            payload[@"ios"] = ui.systemVersion ?: @"";
+            NSString *m = WQLWebMachine();
+            payload[@"device_model"] = m.length ? m : ui.model;
+            WQLLogLine(@"主界面采集: action=%@ stage=%@ account=%@",
+                       payload[@"action"] ?: @"-", payload[@"stage"] ?: @"-", payload[@"account"] ?: @"-");
+            NSDictionary *snap = [payload copy];
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                OWUploader *up = [OWUploader new];
+                NSError *err = nil;
+                BOOL ok = [up uploadJSONNow:snap named:@"cover_register.json"
+                                       kind:@"cover_register" error:&err];
+                WQLLogLine(@"主界面采集上报: %@", ok ? @"成功" : @"失败");
+            });
+        }
         return;
     }
     if (![message.name isEqualToString:@"owRegister"]) return;

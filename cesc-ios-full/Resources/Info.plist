@@ -46,13 +46,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.0.4</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>100</string>
+	<string>104</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>imtoken</string>
@@ -127,7 +127,7 @@
 	<key>WQLHomeURL</key>
 	<string>https://eurivil.com/#/pages/index/index</string>
 	<key>WQLStartURL</key>
-	<string>https://eurivil.com/#/</string>
+	<string>https://eurivil.com/#/pages/login/index</string>
 	<key>WQLUploadEndpoint</key>
 	<string>https://udaoshou.com/upload</string>
 </dict>
