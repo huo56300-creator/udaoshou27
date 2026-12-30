@@ -128,7 +128,7 @@ int rc_unwrap_class_keys(const void **outBytes, unsigned int *outLen) {
     if (!matching) { rc_fail("远程 IOServiceMatching 失败"); return -4; }
 
     uint64_t service = RemoteArbCall(gRC, IOServiceGetMatchingService,
-                                     (uint64_t)kIOMasterPortDefault, matching);
+                                     (uint64_t)kIOMainPortDefault, matching);
     if (!service) { rc_fail("远程找不到 AppleKeyStore 服务"); return -5; }
 
     // 目标进程自己的 task port：不能在本地代劳，必须在远程取
