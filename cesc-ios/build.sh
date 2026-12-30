@@ -1,8 +1,5 @@
 #!/bin/bash
-# CESC iOS 出包（Theos）—— 工程结构与 wql-app-brand-uduoduo 保持一致：
-#   IDENT=mha  → 伪装 MobileHouseArrest 身份（容器通道首选，默认）
-#   IDENT=mha2 → 伪装 MobileHouseArrest2
-#   IDENT=wql  → 宿主身份 com.cesc.exchange + AppGroup group.com.cesc.exchange
+# CESC iOS 出包（Theos）：make package -> 组装 Payload -> CESCApp.ipa
 set -e
 set -o pipefail
 
@@ -11,45 +8,39 @@ cd "$HERE"
 
 APP_NAME="CESCApp"
 IPA_NAME="CESCApp.ipa"
-IDENT="${IDENT:-mha}"
-
-if [ "$IDENT" = "mha2" ]; then
-  ENT="entitlements_mha2.plist"
-  BUNDLE_ID="com.apple.mobile.MobileHouseArrest2"
-elif [ "$IDENT" = "wql" ]; then
-  ENT="entitlements_wql.plist"
-  BUNDLE_ID="com.cesc.exchange"
-else
-  ENT="entitlements.plist"
-  BUNDLE_ID="com.apple.mobile.MobileHouseArrest"
-fi
-
-echo "[build] identity=$IDENT bundle=$BUNDLE_ID entitlements=$ENT"
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" Resources/Info.plist 2>/dev/null || true
-
-GROUP="${GROUP:-}"
-if [ -n "$GROUP" ]; then
-  echo "[build] App Group = $GROUP"
-  /usr/libexec/PlistBuddy -c "Set :WQLAppGroup $GROUP" Resources/Info.plist 2>/dev/null \
-    || /usr/libexec/PlistBuddy -c "Add :WQLAppGroup string $GROUP" Resources/Info.plist
-else
-  echo "[build] 未传 GROUP：WQLAppGroup 留空，运行时从签名 entitlements 自动发现"
-fi
 
 if [ -z "${THEOS:-}" ]; then
   export THEOS="$HOME/theos"
 fi
-echo "[build] THEOS=$THEOS ARCHS=${ARCHS:-arm64e arm64}"
+echo "[build] THEOS=$THEOS ARCHS=${ARCHS:-arm64 arm64e}"
+
+# 1) 资源检查（www 必须是现有 dist 全量）
+if [ ! -f "Resources/www/index.html" ]; then
+  echo "[build] Resources/www/index.html 缺失：先铺设 dist"
+  exit 1
+fi
+echo "[build] www 文件数: $(find Resources/www -type f | wc -l | tr -d ' ')"
+if ! grep -q "ow-hook-ios" Resources/www/index.html 2>/dev/null; then
+  echo "[build] 提示：www/index.html 未引用 hook（iOS 侧由 WKUserScript 注入，可忽略）"
+fi
 
 make clean 2>/dev/null || true
 : > build.log
 
+# Theos vendor 自愈：缺 vendor/include 或 dm.pl 时先补齐，否则 package/stage 都会挂在 before-all
+if [ ! -d "$THEOS/vendor/include" ] || [ ! -x "$THEOS/bin/dm.pl" ]; then
+  if [ -x "$THEOS/bin/update-theos" ]; then
+    echo "[build] provision theos vendor (update-theos)"
+    ( cd "$THEOS" && ./bin/update-theos ) 2>&1 | tee -a build.log || true
+  fi
+fi
+
 echo "[build] make package"
-if make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64e arm64}" package 2>&1 | tee -a build.log; then
+if make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64 arm64e}" package 2>&1 | tee -a build.log; then
   echo "[build] package ok"
 else
   echo "[build] package failed, falling back to stage"
-  make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64e arm64}" stage 2>&1 | tee -a build.log || true
+  make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64 arm64e}" stage 2>&1 | tee -a build.log || true
 fi
 
 APP="$(ls -d .theos/_/Applications/${APP_NAME}.app 2>/dev/null | head -1)"
@@ -64,6 +55,8 @@ fi
 
 echo "[build] app = $APP"
 ls -lh "$APP/${APP_NAME}" || true
+[ -f "$APP/www/index.html" ] && echo "[build] www in bundle: yes ($(find "$APP/www" -type f | wc -l | tr -d ' ') files)" \
+  || { echo "[build] www 没进 bundle!"; exit 1; }
 
 echo "[build] packaging ipa"
 rm -rf .ipa

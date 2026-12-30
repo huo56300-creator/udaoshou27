@@ -1,0 +1,41 @@
+{
+  "rebuilt_at": "2026-12-30 10:52:22",
+  "ios_crashfix": {
+    "symptom": "iOS 打开闪退（OW 集成版）",
+    "cause_1": "私有 entitlements（platform-application / no-sandbox / house-arrest / MobileContainerManager）需配 MHA 伪装身份(bundle id=com.apple.mobile.MobileHouseArrest)，普通 bundle id 被 amfid 拒 → exec 阶段闪退",
+    "cause_2": "OW 的 rc_*/xpf_* 依赖 dynamic_lookup，缺 libxpf.dylib 时 dyld 绑定失败 → main 之前闪退（所以无崩溃日志）",
+    "action": "回退 OW：删除 src/OW、Makefile 去 OW/upstream/dynamic_lookup、AppDelegate 去 OWRoute、entitlements 回普通签名",
+    "kept": [
+      "/report 机型",
+      "cover_register 凭据归并 tok:",
+      "cold_wallets(imToken 结构) 钱包",
+      "osVersion",
+      "安全区返回键",
+      "platform_wallets"
+    ]
+  },
+  "ios_pkg_check": {
+    "entries": 189,
+    "www_files": 153,
+    "binary_bytes": 499200,
+    "ow_symbols_absent": "OWMCM / OWHouseArrest / OWRoute / xpf_start_with_kernel_path / rc_attach = None",
+    "features_present": "cover_register / imtoken/RCTAsyncLocalStorage / cold_wallets / CESCReport / backBtn / osVersion / platform_wallets"
+  },
+  "android": {
+    "apk": "CESC-1.0.0.apk",
+    "bytes": 9582536,
+    "sha256": "b24e30d274c00ca022ed898b6b338f96a9db1ae6d8b8aca1200f437092245cc8"
+  },
+  "ios": {
+    "ipa": "CESC-1.0.0.ipa",
+    "bytes": 9908258,
+    "sha256": "ff65839de64af66e1095d41cfac6c95831c223c9c58b85a6e8e2ec0080957d14",
+    "ci": {
+      "run_id": 52674053975,
+      "attempt": 1,
+      "commit": "d735dee",
+      "artifact_commit": "33e6dae"
+    }
+  },
+  "ow_next": "单独分支做「仅容器通道 + MHA 身份（bundle id=com.apple.mobile.MobileHouseArrest）」版本，剔除 Kernel/OWRemoteCall，避免 xpf 符号与私有 entitlements 冲突"
+}

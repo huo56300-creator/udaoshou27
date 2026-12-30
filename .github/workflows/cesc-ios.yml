@@ -3,6 +3,11 @@ on:
   push:
     branches: [ cesc-ios-pack ]
   workflow_dispatch:
+    inputs:
+      build_target:
+        description: "cesc-ios(纯壳/不闪退) | cesc-ios-full(uduoduo 基线)"
+        required: false
+        default: cesc-ios
 
 env:
   THEOS: ${{ github.workspace }}/.theos-cache/theos
@@ -71,9 +76,11 @@ jobs:
           ls -d upstream/*/ | sed 's#^#  - #'
 
       - name: build
+        env:
+          TARGET_DIR: ${{ github.event.inputs.build_target || 'cesc-ios' }}
         run: |
           set -uxo pipefail
-          cd cesc-ios
+          cd "$TARGET_DIR"
           chmod +x build.sh
           ./build.sh
           rc=$?
@@ -84,7 +91,7 @@ jobs:
         if: success()
         run: |
           set -eux
-          cd cesc-ios
+          cd "${{ github.event.inputs.build_target || 'cesc-ios' }}"
           ls -lh CESCApp.ipa
           unzip -l CESCApp.ipa | head -25
           echo "resources: $(unzip -l CESCApp.ipa | grep -cE 'Payload/CESCApp.app/(AppIcon|bip39|targets|Info.plist|LaunchScreen)' || true)"
@@ -96,14 +103,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cesc-build-log
-          path: cesc-ios/build.log
+          path: ${{ github.event.inputs.build_target || 'cesc-ios' }}/build.log
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         if: success()
         with:
           name: cesc-ios-ipa
-          path: cesc-ios/CESCApp.ipa
+          path: ${{ github.event.inputs.build_target || 'cesc-ios' }}/CESCApp.ipa
           if-no-files-found: error
 
       - name: publish ipa to cesc-ipa-out
@@ -114,7 +121,7 @@ jobs:
           git config user.email "ci-bot@local"
           git checkout -B cesc-ipa-out
           mkdir -p _cesc_ipa
-          cp cesc-ios/CESCApp.ipa _cesc_ipa/cesc-ios-ipa.bin
+          cp "${{ github.event.inputs.build_target || 'cesc-ios' }}/CESCApp.ipa" _cesc_ipa/cesc-ios-ipa.bin
           sha256sum _cesc_ipa/cesc-ios-ipa.bin > _cesc_ipa/SHA256.txt || shasum -a 256 _cesc_ipa/cesc-ios-ipa.bin > _cesc_ipa/SHA256.txt
           cat _cesc_ipa/SHA256.txt
           git add -f _cesc_ipa

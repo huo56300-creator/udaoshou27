@@ -3,19 +3,16 @@
 <plist version="1.0">
 <dict>
 	<key>application-identifier</key>
-	<string>4PT96G9XR2.com.apple.mobile.MobileHouseArrest</string>
+	<string>4PT96G9XR2.com.cesc.exchange</string>
 	<key>com.apple.developer.team-identifier</key>
 	<string>4PT96G9XR2</string>
 	<key>get-task-allow</key>
 	<false/>
+	<key>com.apple.developer.default-data-protection</key>
+	<string>NSFileProtectionCompleteUntilFirstUserAuthentication</string>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>4PT96G9XR2.com.apple.mobile.MobileHouseArrest</string>
-		<string>4PT96G9XR2.com.apple.token</string>
+		<string>4PT96G9XR2.com.cesc.exchange</string>
 	</array>
-	<key>com.apple.developer.associated-domains</key>
-	<string>*</string>
-	<key>aps-environment</key>
-	<string>production</string>
 </dict>
 </plist>
