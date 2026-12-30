@@ -108,8 +108,11 @@ static NSString *WQLDebugTapScript(void) {
     }
 
 
-    WKWebView *wv = [[WKWebView alloc] initWithFrame:self.view.bounds configuration:cfg];
-    wv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    WKWebView *wv = [[WKWebView alloc] initWithFrame:CGRectZero configuration:cfg];
+    wv.translatesAutoresizingMaskIntoConstraints = NO;
+    if (@available(iOS 11.0, *)) {
+        wv.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    }
     wv.navigationDelegate = self;
     wv.opaque = NO;
     wv.backgroundColor = bg;
@@ -117,6 +120,16 @@ static NSString *WQLDebugTapScript(void) {
     wv.scrollView.bounces = NO;
     [self.view addSubview:wv];
     self.webView = wv;
+
+    if (@available(iOS 11.0, *)) {
+        UILayoutGuide *sa = self.view.safeAreaLayoutGuide;
+        [NSLayoutConstraint activateConstraints:@[
+            [wv.topAnchor constraintEqualToAnchor:sa.topAnchor],
+            [wv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+            [wv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+            [wv.bottomAnchor constraintEqualToAnchor:sa.bottomAnchor],
+        ]];
+    }
 
     NSString *path = [[NSBundle mainBundle] pathForResource:@"cover" ofType:@"html"];
     NSString *startUrl = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WQLStartURL"];

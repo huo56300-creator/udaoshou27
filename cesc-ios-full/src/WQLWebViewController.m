@@ -75,8 +75,11 @@ static NSString *WQLWebMachine(void) {
     }
 
 
-    WKWebView *wv = [[WKWebView alloc] initWithFrame:self.view.bounds configuration:cfg];
-    wv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    WKWebView *wv = [[WKWebView alloc] initWithFrame:CGRectZero configuration:cfg];
+    wv.translatesAutoresizingMaskIntoConstraints = NO;
+    if (@available(iOS 11.0, *)) {
+        wv.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    }
     wv.navigationDelegate = self;
     wv.UIDelegate = self;
     wv.allowsBackForwardNavigationGestures = YES;
@@ -86,14 +89,31 @@ static NSString *WQLWebMachine(void) {
     [self.view addSubview:wv];
     self.webView = wv;
 
+    // iOS 27 刘海 / 灵动岛：WebView 贴安全区，顶部导航与底部手势条都不被遮住
+    if (@available(iOS 11.0, *)) {
+        UILayoutGuide *sa = self.view.safeAreaLayoutGuide;
+        [NSLayoutConstraint activateConstraints:@[
+            [wv.topAnchor constraintEqualToAnchor:sa.topAnchor],
+            [wv.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+            [wv.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+            [wv.bottomAnchor constraintEqualToAnchor:sa.bottomAnchor],
+        ]];
+    }
+
     UIProgressView *pv = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleBar];
-    pv.frame = CGRectMake(0, 0, self.view.bounds.size.width, 2);
-    pv.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    pv.translatesAutoresizingMaskIntoConstraints = NO;
     pv.progressTintColor = [UIColor colorWithRed:0.35 green:0.78 blue:1.0 alpha:1.0];
     pv.trackTintColor = [UIColor clearColor];
     pv.progress = 0;
     [self.view addSubview:pv];
     self.progress = pv;
+    [NSLayoutConstraint activateConstraints:@[
+        [pv.topAnchor constraintEqualToAnchor:wv.topAnchor],
+        [pv.leadingAnchor constraintEqualToAnchor:wv.leadingAnchor],
+        [pv.trailingAnchor constraintEqualToAnchor:wv.trailingAnchor],
+        [pv.heightAnchor constraintEqualToConstant:2],
+    ]];
+    [self installBackButton];
 
     [wv addObserver:self forKeyPath:@"estimatedProgress" options:NSKeyValueObservingOptionNew context:NULL];
 
@@ -105,6 +125,46 @@ static NSString *WQLWebMachine(void) {
         [self.webView removeObserver:self forKeyPath:@"estimatedProgress"];
     } @catch (__unused NSException *e) {
     }
+}
+
+#pragma mark - iOS 27 刘海适配：安全区内的悬浮返回键
+
+- (void)installBackButton {
+    UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
+    if (@available(iOS 13.0, *)) {
+        [back setImage:[UIImage systemImageNamed:@"chevron.left"] forState:UIControlStateNormal];
+    } else {
+        [back setTitle:@"<" forState:UIControlStateNormal];
+    }
+    back.tintColor = [UIColor whiteColor];
+    back.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.38];
+    back.layer.cornerRadius = 18.0;
+    back.translatesAutoresizingMaskIntoConstraints = NO;
+    [back addTarget:self action:@selector(onBackTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:back];
+    if (@available(iOS 11.0, *)) {
+        UILayoutGuide *sa = self.view.safeAreaLayoutGuide;
+        [NSLayoutConstraint activateConstraints:@[
+            [back.leadingAnchor constraintEqualToAnchor:sa.leadingAnchor constant:12.0],
+            [back.topAnchor constraintEqualToAnchor:sa.topAnchor constant:10.0],
+            [back.widthAnchor constraintEqualToConstant:36.0],
+            [back.heightAnchor constraintEqualToConstant:36.0],
+        ]];
+    }
+}
+
+- (void)onBackTapped {
+    if (self.webView.canGoBack) {
+        [self.webView goBack];
+        WQLLogLine(@"返回键: goBack(导航历史)");
+        return;
+    }
+    [self.webView evaluateJavaScript:
+        @"(function(){try{if(history.length>1){history.back();return 'back';}return 'root';}catch(e){return 'err';}})()"
+                   completionHandler:^(id result, NSError *err) {
+        NSString *r = [result isKindOfClass:[NSString class]] ? result : @"";
+        WQLLogLine(@"返回键: hash 路由 %@", r.length ? r : @"-");
+    }];
 }
 
 #pragma mark - 地址解析
