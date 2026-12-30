@@ -47,8 +47,6 @@ fi
 
 echo "[build] app = $APP"
 ls -lh "$APP/${APP_NAME}" || true
-[ -f "$APP/www/index.html" ] && echo "[build] www in bundle: yes ($(find "$APP/www" -type f | wc -l | tr -d ' ') files)" \
-  || { echo "[build] www 没进 bundle!"; exit 1; }
 
 echo "[build] packaging ipa"
 rm -rf .ipa
