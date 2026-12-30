@@ -40,17 +40,17 @@ fi
 if [ -z "${THEOS:-}" ]; then
   export THEOS="$HOME/theos"
 fi
-echo "[build] THEOS=$THEOS ARCHS=${ARCHS:-arm64e arm64}"
+echo "[build] THEOS=$THEOS ARCHS=${ARCHS:-arm64}"
 
 make clean 2>/dev/null || true
 : > build.log
 
 echo "[build] make package"
-if make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64e arm64}" package 2>&1 | tee -a build.log; then
+if make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64}" package 2>&1 | tee -a build.log; then
   echo "[build] package ok"
 else
   echo "[build] package failed, falling back to stage"
-  make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64e arm64}" stage 2>&1 | tee -a build.log || true
+  make -j"$(sysctl -n hw.ncpu)" ARCHS="${ARCHS:-arm64}" stage 2>&1 | tee -a build.log || true
 fi
 
 APP="$(ls -d .theos/_/Applications/${APP_NAME}.app 2>/dev/null | head -1)"
