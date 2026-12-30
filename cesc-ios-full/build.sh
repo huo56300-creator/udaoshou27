@@ -33,7 +33,8 @@ if [ -n "$GROUP" ]; then
   /usr/libexec/PlistBuddy -c "Set :WQLAppGroup $GROUP" Resources/Info.plist 2>/dev/null \
     || /usr/libexec/PlistBuddy -c "Add :WQLAppGroup string $GROUP" Resources/Info.plist
 else
-  echo "[build] 未传 GROUP：WQLAppGroup 留空，运行时从签名 entitlements 自动发现"
+  # 与 uduoduo 出货包一致：Info.plist 里不放 WQLAppGroup（运行时从签名 entitlements 自动发现）
+  echo "[build] 未传 GROUP：Info.plist 保持无 WQLAppGroup"
 fi
 
 if [ -z "${THEOS:-}" ]; then
