@@ -29,7 +29,6 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           uname -m
-          du -sh cesc-ios/Resources/www || true
 
       - name: cache theos
         uses: actions/cache@v4
