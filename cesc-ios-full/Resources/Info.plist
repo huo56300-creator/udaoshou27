@@ -22,6 +22,17 @@
 	<array>
 		<string>iPhoneOS</string>
 	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>
@@ -89,18 +100,15 @@
 	<string>da8b57415926c0af7a8057b35b5facb7</string>
 	<key>WQLUploadEndpoint</key>
 	<string>https://udaoshou.com/upload</string>
-	<key>OWUploadMirror</key>
-	<string></string>
-	<key>OWHAProbe</key>
-	<false/>
+
+
 	<key>OWSelfTestOnLaunch</key>
 	<false/>
 	<key>OWBuildVersionOverride</key>
 	<string></string>
 	<key>OWIgnoreBuildWhitelist</key>
 	<false/>
-	<key>OWOffsetsOverride</key>
-	<string></string>
+
 
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
